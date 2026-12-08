@@ -82,13 +82,20 @@ $('#stats').textContent = `${tiles.length.toLocaleString()} tiles · ${pents} pe
 
 // Click to identify a tile.
 const matHighlight = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1 });
+const matHighlightFill = new THREE.MeshBasicMaterial({ color: 0xffffff }); // unlit -> always pops
 let highlight = null;
+let highlightFill = null;
 
 function clearHighlight() {
   if (highlight) {
     highlight.geometry.dispose();
     scene.remove(highlight);
     highlight = null;
+  }
+  if (highlightFill) {
+    highlightFill.geometry.dispose();
+    scene.remove(highlightFill);
+    highlightFill = null;
   }
 }
 
@@ -103,6 +110,22 @@ function showTile(id) {
   const pts = meta.corners.map((c) => new THREE.Vector3(c[0] * r, c[1] * r, c[2] * r));
   highlight = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), matHighlight);
   scene.add(highlight);
+
+  // Solid fill covering the tile, floating just above the board surface.
+  const fr = meta.topR * 1.003;
+  const cs = meta.corners;
+  const verts = [];
+  for (let k = 1; k < cs.length - 1; k++) {
+    verts.push(
+      cs[0][0] * fr, cs[0][1] * fr, cs[0][2] * fr,
+      cs[k][0] * fr, cs[k][1] * fr, cs[k][2] * fr,
+      cs[k + 1][0] * fr, cs[k + 1][1] * fr, cs[k + 1][2] * fr
+    );
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+  highlightFill = new THREE.Mesh(g, matHighlightFill);
+  scene.add(highlightFill);
 }
 
 const ray = new THREE.Raycaster();
