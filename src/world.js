@@ -1,0 +1,93 @@
+// Turn the hex grid into a world: elevation, temperature, moisture, biome.
+// All noise is sampled at the tile's unit-sphere position in 3D, so the map
+// is continuous across the whole planet.
+
+import { goldbergGrid } from './hexgrid.js';
+import { Noise3D, fbm } from './noise.js';
+import { hashSeed, mulberry32 } from './rng.js';
+
+export const WATER_BIOMES = new Set(['deepOcean', 'ocean', 'shore']);
+
+export const BIOME = {
+  deepOcean: { name: 'Deep Ocean', color: 0x17335e },
+  ocean:     { name: 'Ocean',      color: 0x215d94 },
+  shore:     { name: 'Shallows',   color: 0x3d8fc4 },
+  ice:       { name: 'Ice',        color: 0xd7e6ee },
+  beach:     { name: 'Beach',      color: 0xd8c48e },
+  desert:    { name: 'Desert',     color: 0xd9b36c },
+  savanna:   { name: 'Savanna',    color: 0xafa558 },
+  shrub:     { name: 'Shrubland',  color: 0x8f9e62 },
+  grass:     { name: 'Grassland',  color: 0x6fae4e },
+  forest:    { name: 'Forest',     color: 0x3f7d3a, trees: true },
+  jungle:    { name: 'Jungle',     color: 0x257a4e, trees: true },
+  taiga:     { name: 'Taiga',      color: 0x4d7f68, trees: true },
+  tundra:    { name: 'Tundra',     color: 0x9aa79b },
+  rock:      { name: 'Mountain',   color: 0x8d9298 },
+  snow:      { name: 'Snowcap',    color: 0xe9edf2 },
+};
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const smoothstep = (a, b, x) => {
+  const t = clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+function classify(e, sea, landH, temp, moist) {
+  if (e <= sea) {
+    if (temp < 0.07) return 'ice';
+    const d = sea - e;
+    if (d > 0.26) return 'deepOcean';
+    if (d > 0.05) return 'ocean';
+    return 'shore';
+  }
+  if (landH > 0.3) return temp < 0.5 ? 'snow' : 'rock';
+  if (landH < 0.014) return 'beach';
+  if (temp < 0.09) return 'ice';
+  if (temp < 0.3) return moist > 0.5 ? 'taiga' : 'tundra';
+  if (temp > 0.62) return moist > 0.6 ? 'jungle' : moist > 0.34 ? 'savanna' : 'desert';
+  return moist > 0.55 ? 'forest' : moist > 0.32 ? 'grass' : 'shrub';
+}
+
+export function buildWorld(seedStr, n = 5, seaLevel = 0) {
+  const grid = goldbergGrid(n);
+  const seed = hashSeed(seedStr);
+  const contN = new Noise3D(seed);
+  const detN = new Noise3D(seed ^ 0x9e3779b9);
+  const moistN = new Noise3D(seed ^ 0x85ebca6b);
+  const warpN = new Noise3D(seed ^ 0xc2b2ae35);
+  const rand = mulberry32(seed ^ 0x27d4eb2f);
+  const sea = seaLevel;
+
+  for (const tile of grid.tiles) {
+    const p = tile.center;
+
+    // Domain warp: sample elevation at a nudged position for organic swirls.
+    const w1 = fbm(warpN, p[0] + 11.3, p[1] + 47.2, p[2] + 5.1, 3);
+    const w2 = fbm(warpN, p[0] + 71.9, p[1] + 3.7, p[2] + 29.4, 3);
+    const w3 = fbm(warpN, p[0] + 19.1, p[1] + 83.2, p[2] + 61.8, 3);
+    const q = 0.5;
+
+    // Continents (large scale) + detail (small scale).
+    const cont = fbm(contN, (p[0] + q * w1) * 1.35, (p[1] + q * w2) * 1.35, (p[2] + q * w3) * 1.35, 4);
+    const det = fbm(detN, p[0] * 3.1, p[1] * 3.1, p[2] * 3.1, 4);
+    const ridge = 1 - Math.abs(detN.noise(p[0] * 2.6 + 5.2, p[1] * 2.6 + 5.2, p[2] * 2.6 + 5.2));
+
+    let e = 0.72 * cont + 0.28 * det;
+    e += smoothstep(sea + 0.22, sea + 0.55, e) * 0.3 * ridge; // ridged mountain ranges inland
+
+    const moist = clamp(0.5 + 0.5 * fbm(moistN, p[0] * 1.35 + 17.3, p[1] * 1.35 + 17.3, p[2] * 1.35 + 17.3, 4), 0, 1);
+    const landH = Math.max(0, e - sea);
+    let temp = (1 - p[1] * p[1]) * 1.2 - landH * 0.9 + 0.1 * det; // equator hot, poles cold, altitude cools
+    temp = clamp(temp, 0, 1.2);
+
+    tile.elev = e;
+    tile.landH = landH;
+    tile.moist = moist;
+    tile.temp = temp;
+    tile.land = e > sea;
+    tile.biome = classify(e, sea, landH, temp, moist);
+    tile.jit = (rand() - 0.5) * 0.07; // per-tile color jitter
+  }
+
+  return { grid, tiles: grid.tiles, sea, n, seed };
+}
