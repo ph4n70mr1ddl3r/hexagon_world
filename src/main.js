@@ -131,16 +131,17 @@ function generate() {
   world = buildWorld(seed, n, sea);
   disposePlanet();
 
-  const built = buildPlanetMeshes(world);
+  const built = buildPlanetMeshes(world, $('#mode').value);
   planet = new THREE.Group();
   const landMesh = new THREE.Mesh(built.land.geometry, matLand);
-  const waterMesh = new THREE.Mesh(built.water.geometry, matWater);
+  const waterMesh = built.water ? new THREE.Mesh(built.water.geometry, matWater) : null;
   landMesh.userData.faceTile = built.land.faceTile;
-  waterMesh.userData.faceTile = built.water.faceTile;
-  planet.add(landMesh, waterMesh);
+  if (waterMesh) waterMesh.userData.faceTile = built.water.faceTile;
+  planet.add(landMesh);
+  if (waterMesh) planet.add(waterMesh);
   if (built.trees) planet.add(built.trees);
   scene.add(planet);
-  pickables = [landMesh, waterMesh];
+  pickables = waterMesh ? [landMesh, waterMesh] : [landMesh];
   tileMeta = built.tileMeta;
 
   const tiles = world.tiles;
@@ -194,6 +195,7 @@ $('#dice').addEventListener('click', () => {
   generate();
 });
 $('#res').addEventListener('change', generate);
+$('#mode').addEventListener('change', generate);
 $('#pents').addEventListener('change', rebuildPentRings);
 $('#sea').addEventListener('input', () => {
   $('#seav').textContent = (+$('#sea').value).toFixed(2);

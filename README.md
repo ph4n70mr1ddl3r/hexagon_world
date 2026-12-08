@@ -48,6 +48,7 @@ npm run validate
 ## Controls
 
 - drag to orbit, scroll to zoom
+- view modes: **planet** (biomes, relief, ocean, trees) or **flat tiling** (uniform-height sphere, all hexagons one color, the 12 pentagons another)
 - seed text + 🎲 button (same seed ⇒ same world, always)
 - grid resolution: GP(3,0) 92 tiles → GP(24,0) 5,762 tiles (pentagon outlines toggle included)
 - sea level slider re-floods the planet live

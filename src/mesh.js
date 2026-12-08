@@ -10,6 +10,8 @@ import { hashSeed, mulberry32 } from './rng.js';
 const SHRINK = 0.07;
 const BOT_R = 0.955;
 const TREE_COLORS = { forest: 0x2e6b34, jungle: 0x1e6b3c, taiga: 0x3a634e };
+const TILING_HEX = 0x5b8cba; // flat-tiling mode: hexagon color
+const TILING_PENT = 0xe8743c; // flat-tiling mode: pentagon color
 
 function shrink(c, t, s) {
   const x = c[0] * (1 - s) + t[0] * s;
@@ -30,20 +32,26 @@ export function topRadius(tile) {
   return Math.max(1.002, 1 + tile.landH * 0.16);
 }
 
-function tileGeometry(tiles, tileMeta) {
+function tileGeometry(tiles, tileMeta, mode = 'world') {
   const pos = [];
   const col = [];
   const faceTile = [];
   const c = new THREE.Color();
 
   for (const tile of tiles) {
+    let topR;
+    if (mode === 'tiling') {
+      // Flat tiling: uniform height, one color for all hexagons, another for pentagons.
+      topR = 1;
+      c.setHex(tile.isPent ? TILING_PENT : TILING_HEX);
+    } else {
+      topR = topRadius(tile);
+      c.setHex(BIOME[tile.biome].color);
+      if (!WATER_BIOMES.has(tile.biome)) c.offsetHSL(0, 0, tile.jit);
+    }
     const corners = tile.corners.map((k) => shrink(k, tile.center, SHRINK));
-    const topR = topRadius(tile);
     const top = corners.map((k) => [k[0] * topR, k[1] * topR, k[2] * topR]);
     const bot = corners.map((k) => [k[0] * BOT_R, k[1] * BOT_R, k[2] * BOT_R]);
-
-    c.setHex(BIOME[tile.biome].color);
-    if (!WATER_BIOMES.has(tile.biome)) c.offsetHSL(0, 0, tile.jit);
     const rgb = [c.r, c.g, c.b];
 
     const push = (a, b, d) => {
@@ -125,9 +133,13 @@ function buildTrees(world) {
   return mesh;
 }
 
-export function buildPlanetMeshes(world) {
+export function buildPlanetMeshes(world, mode = 'world') {
   const tileMeta = [];
-  const land = tileGeometry(world.tiles.filter((t) => !WATER_BIOMES.has(t.biome)), tileMeta);
-  const water = tileGeometry(world.tiles.filter((t) => WATER_BIOMES.has(t.biome)), tileMeta);
+  if (mode === 'tiling') {
+    // Single mesh, all tiles, no water/trees.
+    return { land: tileGeometry(world.tiles, tileMeta, 'tiling'), water: null, trees: null, tileMeta };
+  }
+  const land = tileGeometry(world.tiles.filter((t) => !WATER_BIOMES.has(t.biome)), tileMeta, 'world');
+  const water = tileGeometry(world.tiles.filter((t) => WATER_BIOMES.has(t.biome)), tileMeta, 'world');
   return { land, water, trees: buildTrees(world), tileMeta };
 }
