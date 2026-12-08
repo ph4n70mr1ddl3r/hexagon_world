@@ -69,8 +69,7 @@ scene.add(
 );
 
 const matLand = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 });
-const matWater = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.05, transparent: true, opacity: 0.94 });
-const matHighlight = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+const matHighlight = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1 });
 
 let planet = null;
 let world = null;
@@ -131,17 +130,13 @@ function generate() {
   world = buildWorld(seed, n, sea);
   disposePlanet();
 
-  const built = buildPlanetMeshes(world, $('#mode').value);
+  const built = buildPlanetMeshes(world);
   planet = new THREE.Group();
   const landMesh = new THREE.Mesh(built.land.geometry, matLand);
-  const waterMesh = built.water ? new THREE.Mesh(built.water.geometry, matWater) : null;
   landMesh.userData.faceTile = built.land.faceTile;
-  if (waterMesh) waterMesh.userData.faceTile = built.water.faceTile;
   planet.add(landMesh);
-  if (waterMesh) planet.add(waterMesh);
-  if (built.trees) planet.add(built.trees);
   scene.add(planet);
-  pickables = waterMesh ? [landMesh, waterMesh] : [landMesh];
+  pickables = [landMesh];
   tileMeta = built.tileMeta;
 
   const tiles = world.tiles;
@@ -195,7 +190,6 @@ $('#dice').addEventListener('click', () => {
   generate();
 });
 $('#res').addEventListener('change', generate);
-$('#mode').addEventListener('change', generate);
 $('#pents').addEventListener('change', rebuildPentRings);
 $('#sea').addEventListener('input', () => {
   $('#seav').textContent = (+$('#sea').value).toFixed(2);

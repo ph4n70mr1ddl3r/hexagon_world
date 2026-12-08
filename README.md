@@ -41,14 +41,14 @@ npm run validate
 | `src/hexgrid.js` | icosahedron → subdivide → dual → tiles + neighbor adjacency |
 | `src/noise.js` | seeded 3D simplex noise + fbm (sampled *on the sphere* — seamless, no poles) |
 | `src/world.js` | domain-warped elevation (continents + ridged mountains), latitude/altitude temperature, moisture → 15 biomes |
-| `src/mesh.js` | tiles → flat-shaded extruded prisms, translucent ocean, instanced trees |
+| `src/mesh.js` | tiles → flat game board of colored prisms (no relief, opaque water, pentagon outlines) |
 | `src/main.js` | three.js scene, orbit controls, click-to-inspect, seed UI |
 | `index.html` | import map + controls panel |
 
 ## Controls
 
 - drag to orbit, scroll to zoom
-- view modes: **planet** (biomes, relief, ocean, trees) or **flat tiling** (uniform-height sphere, all hexagons one color, the 12 pentagons another)
+- view: flat board — all tiles at one height, terrain reads via biome color; toggle the white pentagon outlines
 - seed text + 🎲 button (same seed ⇒ same world, always)
 - grid resolution: GP(3,0) 92 tiles → GP(24,0) 5,762 tiles (pentagon outlines toggle included)
 - sea level slider re-floods the planet live
