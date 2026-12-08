@@ -1,15 +1,15 @@
-// Tiles -> renderable geometry. Each tile becomes a flat-shaded prism.
-// The board is FLAT: every tile's top sits at the same radius (no terrain
-// relief) -- height differences are expressed purely through biome color,
-// like a printed board game. Corners are shrunk slightly toward the tile
-// center so the hex grid reads as grooves between tiles.
+// Pure Goldberg tiling -> flat board geometry.
+// Every hexagon is one color, every pentagon another. That's it.
 
 import * as THREE from 'three';
-import { BIOME } from './world.js';
+import { goldbergGrid } from './hexgrid.js';
 
-const SHRINK = 0.07;
-const TOP_R = 1; // flat board: uniform height for every tile
+const SHRINK = 0.07; // corner pull-in toward tile center -> grooves between tiles
+const TOP_R = 1; // flat board: uniform height
 const BOT_R = 0.955;
+
+export const HEX_COLOR = 0x5b8cba;
+export const PENT_COLOR = 0xe8743c;
 
 function shrink(c, t, s) {
   const x = c[0] * (1 - s) + t[0] * s;
@@ -19,10 +19,11 @@ function shrink(c, t, s) {
   return [x / l, y / l, z / l];
 }
 
-function tileGeometry(tiles, tileMeta) {
+function boardGeometry(tiles) {
   const pos = [];
   const col = [];
   const faceTile = [];
+  const tileMeta = [];
   const c = new THREE.Color();
 
   for (const tile of tiles) {
@@ -30,8 +31,7 @@ function tileGeometry(tiles, tileMeta) {
     const top = corners.map((k) => [k[0] * TOP_R, k[1] * TOP_R, k[2] * TOP_R]);
     const bot = corners.map((k) => [k[0] * BOT_R, k[1] * BOT_R, k[2] * BOT_R]);
 
-    c.setHex(BIOME[tile.biome].color);
-    c.offsetHSL(0, 0, tile.jit);
+    c.setHex(tile.isPent ? PENT_COLOR : HEX_COLOR);
     const rgb = [c.r, c.g, c.b];
 
     const push = (a, b, d) => {
@@ -59,13 +59,11 @@ function tileGeometry(tiles, tileMeta) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geo.computeVertexNormals(); // non-indexed -> per-face normals -> flat shading
-  return { geometry: geo, faceTile: Uint32Array.from(faceTile) };
+  return { geometry: geo, faceTile: Uint32Array.from(faceTile), tileMeta };
 }
 
-// One opaque mesh for the whole board (water included, no transparency,
-// no separate heights). Pentagons are highlighted via the outline toggle.
-export function buildPlanetMeshes(world) {
-  const tileMeta = [];
-  const land = tileGeometry(world.tiles, tileMeta);
-  return { land, water: null, trees: null, tileMeta };
+export function buildBoard(n) {
+  const grid = goldbergGrid(n);
+  const { geometry, faceTile, tileMeta } = boardGeometry(grid.tiles);
+  return { grid, geometry, faceTile, tileMeta };
 }

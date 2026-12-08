@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>hexworld — procedural mini planet</title>
+  <title>hexworld — flat hex board</title>
   <style>
     :root {
       --panel: rgba(10, 14, 22, 0.72);
@@ -19,25 +19,12 @@
     }
     canvas { display: block; }
     #ui {
-      position: fixed; top: 14px; left: 14px; width: 252px;
+      position: fixed; top: 14px; left: 14px;
       background: var(--panel); border: 1px solid var(--line);
       border-radius: 10px; padding: 12px 14px; backdrop-filter: blur(8px);
     }
-    h1 { margin: 0 0 10px; font-size: 14px; letter-spacing: 0.18em; color: var(--accent); font-weight: 600; }
-    .row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
-    .row label { width: 40px; opacity: 0.7; flex: none; }
-    input, select, button {
-      font: inherit; color: var(--text);
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px;
-    }
-    input#seed { flex: 1; min-width: 0; }
-    input[type="range"] { flex: 1; padding: 0; accent-color: var(--accent); }
-    #seav { width: 34px; text-align: right; opacity: 0.7; }
-    button { cursor: pointer; }
-    button:hover { background: rgba(255, 255, 255, 0.13); }
-    #gen { flex: 1; }
-    #stats { margin-top: 8px; opacity: 0.65; font-size: 11px; }
+    h1 { margin: 0; font-size: 14px; letter-spacing: 0.18em; color: var(--accent); font-weight: 600; }
+    #stats { margin-top: 6px; opacity: 0.65; font-size: 11px; }
     #info {
       position: fixed; right: 14px; bottom: 14px;
       background: var(--panel); border: 1px solid var(--line);
@@ -58,31 +45,6 @@
 <body>
   <div id="ui">
     <h1>HEXWORLD</h1>
-    <div class="row"><label for="seed">seed</label><input id="seed" spellcheck="false" /></div>
-    <div class="row">
-      <label for="res">grid</label>
-      <select id="res" style="flex:1">
-        <option value="3">GP(3,0) · 92 tiles</option>
-        <option value="5">GP(5,0) · 252 tiles</option>
-        <option value="8">GP(8,0) · 642 tiles</option>
-        <option value="12" selected>GP(12,0) · 1,442 tiles</option>
-        <option value="16">GP(16,0) · 2,562 tiles</option>
-        <option value="24">GP(24,0) · 5,762 tiles</option>
-      </select>
-    </div>
-    <div class="row">
-      <label for="pents">pentagons</label>
-      <input type="checkbox" id="pents" checked style="accent-color: var(--accent)" />
-    </div>
-    <div class="row">
-      <label for="sea">sea</label>
-      <input type="range" id="sea" min="-0.15" max="0.3" step="0.01" value="0" />
-      <span id="seav">0.00</span>
-    </div>
-    <div class="row">
-      <button id="gen">Generate</button>
-      <button id="dice" title="random seed">🎲</button>
-    </div>
     <div id="stats"></div>
   </div>
   <div id="info" hidden></div>
