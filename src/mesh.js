@@ -101,6 +101,8 @@ function buildTrees(world) {
   }
   if (!spots.length) return null;
 
+  // Shrink trees proportionally on finer grids so they don't dwarf their tiles.
+  const sizeK = Math.min(1, 12 / world.n);
   const geo = new THREE.ConeGeometry(0.011, 0.05, 5);
   geo.translate(0, 0.025, 0); // base at origin, so instances sit on the surface
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true });
@@ -113,7 +115,8 @@ function buildTrees(world) {
   const colc = new THREE.Color();
   spots.forEach((s, i) => {
     q.setFromUnitVectors(up, v.set(s.dir[0], s.dir[1], s.dir[2]));
-    m4.compose(new THREE.Vector3(s.pos[0], s.pos[1], s.pos[2]), q, new THREE.Vector3(s.scale, s.scale, s.scale));
+    const k = s.scale * sizeK;
+    m4.compose(new THREE.Vector3(s.pos[0], s.pos[1], s.pos[2]), q, new THREE.Vector3(k, k, k));
     mesh.setMatrixAt(i, m4);
     colc.setHex(s.color).offsetHSL(0, 0, (rand() - 0.5) * 0.08);
     mesh.setColorAt(i, colc);

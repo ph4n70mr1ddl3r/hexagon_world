@@ -77,6 +77,7 @@ let world = null;
 let pickables = [];
 let tileMeta = null;
 let highlight = null;
+let pentRings = null;
 
 function clearHighlight() {
   if (highlight) {
@@ -93,7 +94,27 @@ function disposePlanet() {
     planet = null;
   }
   clearHighlight();
+  pentRings = null;
   pickables = [];
+}
+
+// White outlines marking the 12 pentagons (topology guarantees exactly 12).
+function rebuildPentRings() {
+  if (pentRings) {
+    planet.remove(pentRings);
+    pentRings.traverse((o) => o.geometry && o.geometry.dispose());
+    pentRings = null;
+  }
+  if (!$('#pents').checked) return;
+  pentRings = new THREE.Group();
+  for (const t of world.tiles) {
+    if (!t.isPent) continue;
+    const meta = tileMeta[t.id];
+    const r = meta.topR * 1.012;
+    const pts = meta.corners.map((c) => new THREE.Vector3(c[0] * r, c[1] * r, c[2] * r));
+    pentRings.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), matHighlight));
+  }
+  planet.add(pentRings);
 }
 
 const ADJ = ['misty', 'ember', 'coral', 'lunar', 'sable', 'jade', 'onyx', 'cobalt', 'amber', 'frost', 'salt', 'wild'];
@@ -126,6 +147,7 @@ function generate() {
   const pents = tiles.filter((t) => t.isPent).length;
   const landPct = Math.round((100 * tiles.filter((t) => !WATER_BIOMES.has(t.biome)).length) / tiles.length);
   $('#stats').textContent = `${tiles.length} tiles · 12 pentagons · ${tiles.length - pents} hexagons · land ${landPct}%`;
+  rebuildPentRings();
 }
 
 function showTile(id) {
@@ -172,6 +194,7 @@ $('#dice').addEventListener('click', () => {
   generate();
 });
 $('#res').addEventListener('change', generate);
+$('#pents').addEventListener('change', rebuildPentRings);
 $('#sea').addEventListener('input', () => {
   $('#seav').textContent = (+$('#sea').value).toFixed(2);
   generate();

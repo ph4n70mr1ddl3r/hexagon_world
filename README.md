@@ -49,7 +49,7 @@ npm run validate
 
 - drag to orbit, scroll to zoom
 - seed text + 🎲 button (same seed ⇒ same world, always)
-- grid resolution: GP(3,0) 92 tiles → GP(6,0) 362 tiles
+- grid resolution: GP(3,0) 92 tiles → GP(24,0) 5,762 tiles (pentagon outlines toggle included)
 - sea level slider re-floods the planet live
 - click a tile to inspect it (biome, elevation, temp, moisture)
 
