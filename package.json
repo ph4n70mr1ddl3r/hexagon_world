@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test": "node --test tools/test.mjs",
     "validate": "node tools/validate.mjs"
+  },
+  "devDependencies": {
+    "three": "^0.160.0"
   }
 }

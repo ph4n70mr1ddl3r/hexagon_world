@@ -38,8 +38,8 @@ function boardGeometry(tiles) {
       for (const p of [a, b, d]) {
         pos.push(p[0], p[1], p[2]);
         col.push(rgb[0], rgb[1], rgb[2]);
-        faceTile.push(tile.id);
       }
+      faceTile.push(tile.id);
     };
 
     const m = top.length;
