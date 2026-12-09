@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBoard } from '../src/mesh.js';
 import { goldbergGrid } from '../src/hexgrid.js';
+import { Noise3D, fbm } from '../src/noise.js';
 
 const key = (x, y, z) => `${Math.round(x * 1e4)},${Math.round(y * 1e4)},${Math.round(z * 1e4)}`;
 
@@ -105,4 +106,18 @@ test('production board is a closed, outward-oriented shell', () => {
   }
   assert.ok(volume > 0, `signed volume ${volume} <= 0: triangles wound inward`);
   assert.equal(grid.tiles.length, 5762);
+});
+
+// fbm normalizes by the summed amplitude, which is 0 for octaves <= 0 -- so it
+// returned NaN. NaN then spreads silently through anything it feeds
+// (terrain, colors, comparisons), so the empty case must be a real number.
+test('fbm is finite and zero when there are no octaves', () => {
+  const noise = new Noise3D(1);
+  for (const octaves of [0, -2]) {
+    const v = fbm(noise, 0.1, 0.2, 0.3, octaves);
+    assert.ok(Number.isFinite(v), `fbm(octaves=${octaves}) = ${v}, want a finite number`);
+    assert.equal(v, 0, `fbm(octaves=${octaves}) with no layers should sum to 0`);
+  }
+  // And the normal path still layers octaves normally.
+  assert.equal(fbm(noise, 0.1, 0.2, 0.3, 1), noise.noise(0.1, 0.2, 0.3));
 });

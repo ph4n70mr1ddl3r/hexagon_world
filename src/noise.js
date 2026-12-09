@@ -94,5 +94,5 @@ export function fbm(n, x, y, z, octaves = 4, lacunarity = 2.0, gain = 0.5) {
     amp *= gain;
     freq *= lacunarity;
   }
-  return sum / norm;
+  return norm ? sum / norm : 0; // no octaves -> no signal (never NaN)
 }
