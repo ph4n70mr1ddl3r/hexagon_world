@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBoard } from '../src/mesh.js';
+import { goldbergGrid } from '../src/hexgrid.js';
 
 const key = (x, y, z) => `${Math.round(x * 1e4)},${Math.round(y * 1e4)},${Math.round(z * 1e4)}`;
 
@@ -58,4 +59,50 @@ test('hexagons get 20 triangles, pentagons 16', () => {
     const want = tile.isPent ? 16 : 20;
     assert.equal(counts.get(tile.id), want, `tile ${tile.id} (pent=${tile.isPent}) has ${counts.get(tile.id)} triangles, want ${want}`);
   }
+});
+
+// The app ships GP(24,0) (main.js N=24) -- the shipped size must be verified,
+// not just the small test grids. A rounding collision in the vertex dedup or a
+// bad index would only show up at scale.
+test('production board GP(24,0) has 5,762 tiles: 5,750 hexagons + 12 pentagons', () => {
+  const { grid, geometry, faceTile, tileMeta } = buildBoard(24);
+  assert.equal(grid.tiles.length, 5762);
+  assert.equal(grid.tiles.filter((t) => t.isPent).length, 12);
+  assert.equal(tileMeta.length, 5762);
+  // Each tile is a prism with 2 caps (m-2 tris each) + 2m wall tris = 4m-4.
+  let expectedTris = 0;
+  for (const tile of grid.tiles) {
+    assert.equal(tile.corners.length, tile.isPent ? 5 : 6);
+    expectedTris += 4 * tile.corners.length - 4;
+  }
+  assert.equal(faceTile.length, expectedTris);
+  assert.equal(geometry.getAttribute('position').count / 3, expectedTris);
+});
+
+test('production board is a closed, outward-oriented shell', () => {
+  const { geometry, grid } = buildBoard(24);
+  const pos = geometry.getAttribute('position');
+  const triangleCount = pos.count / 3;
+
+  // Every directed edge must appear exactly once, and its reverse too.
+  const edgeKey = (v) => v.map((x) => Math.round(x * 1e5)).join(',');
+  const directed = new Map();
+  let volume = 0;
+  for (let f = 0; f < triangleCount; f++) {
+    const v = [0, 1, 2].map((k) => [pos.getX(f * 3 + k), pos.getY(f * 3 + k), pos.getZ(f * 3 + k)]);
+    for (let k = 0; k < 3; k++) {
+      const e = edgeKey(v[k]) + '>' + edgeKey(v[(k + 1) % 3]);
+      directed.set(e, (directed.get(e) || 0) + 1);
+    }
+    volume += (v[0][0] * (v[1][1] * v[2][2] - v[1][2] * v[2][1])
+      + v[0][1] * (v[1][2] * v[2][0] - v[1][0] * v[2][2])
+      + v[0][2] * (v[1][0] * v[2][1] - v[1][1] * v[2][0])) / 6;
+  }
+  for (const [e, count] of directed) {
+    assert.equal(count, 1, `directed edge ${e} appears ${count} times`);
+    const [a, b] = e.split('>');
+    assert.ok(directed.has(b + '>' + a), `edge ${e} has no reverse (surface not closed)`);
+  }
+  assert.ok(volume > 0, `signed volume ${volume} <= 0: triangles wound inward`);
+  assert.equal(grid.tiles.length, 5762);
 });

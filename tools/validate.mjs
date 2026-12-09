@@ -10,7 +10,10 @@ const check = (ok, msg) => {
   }
 };
 
-for (const n of [1, 2, 3, 4, 5, 6]) {
+// n=1..6 checks the math across sizes; n=24 is what the app actually ships
+// (main.js N=24) -- validate the production board too.
+const SIZES = [1, 2, 3, 4, 5, 6, 24];
+for (const n of SIZES) {
   const g = goldbergGrid(n);
   const tiles = g.tiles;
   const expected = 10 * n * n + 2;
