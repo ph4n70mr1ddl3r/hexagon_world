@@ -41,8 +41,8 @@ function classify(e, sea, landH, temp, moist) {
     return 'shore';
   }
   if (landH > 0.3) return temp < 0.5 ? 'snow' : 'rock';
+  if (temp < 0.09) return 'ice'; // before beach: a freezing shoreline is ice, not sand
   if (landH < 0.014) return 'beach';
-  if (temp < 0.09) return 'ice';
   if (temp < 0.3) return moist > 0.5 ? 'taiga' : 'tundra';
   if (temp > 0.62) return moist > 0.6 ? 'jungle' : moist > 0.34 ? 'savanna' : 'desert';
   return moist > 0.55 ? 'forest' : moist > 0.32 ? 'grass' : 'shrub';

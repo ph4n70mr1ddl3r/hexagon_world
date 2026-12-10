@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { buildBoard } from '../src/mesh.js';
 import { goldbergGrid } from '../src/hexgrid.js';
 import { Noise3D, fbm } from '../src/noise.js';
+import { buildWorld } from '../src/world.js';
 
 const key = (x, y, z) => `${Math.round(x * 1e4)},${Math.round(y * 1e4)},${Math.round(z * 1e4)}`;
 
@@ -106,6 +107,27 @@ test('production board is a closed, outward-oriented shell', () => {
   }
   assert.ok(volume > 0, `signed volume ${volume} <= 0: triangles wound inward`);
   assert.equal(grid.tiles.length, 5762);
+});
+
+// In classify() the beach check (landH < 0.014) ran before the ice check
+// (temp < 0.09), so a freezing shoreline tile -- e.g. at the poles, temp ~0 --
+// was classified as sandy beach instead of ice, right next to ice-classified
+// ocean tiles. Ice must be tested before beach.
+test('freezing shoreline tiles are ice, not beach', () => {
+  for (const [seed, n] of [['validator-seed', 4], ['seed-0', 6], ['seed-1', 5]]) {
+    const { tiles } = buildWorld(seed, n);
+    for (const tile of tiles) {
+      assert.ok(
+        !(tile.biome === 'beach' && tile.temp < 0.09),
+        `seed=${seed} n=${n}: tile ${tile.id} is beach at temp ${tile.temp} (< 0.09 ice threshold)`
+      );
+    }
+  }
+  // The known regression case: polar shoreline tile in the validator world.
+  const { tiles } = buildWorld('validator-seed', 4);
+  assert.equal(tiles[30].biome, 'ice', `tile 30 (temp ${tiles[30].temp}) should be ice, got ${tiles[30].biome}`);
+  // Warm beaches still exist -- the fix must not remove the biome outright.
+  assert.ok(tiles.some((t) => t.biome === 'beach' && t.temp >= 0.09), 'warm beach tiles should still be classified beach');
 });
 
 // fbm normalizes by the summed amplitude, which is 0 for octaves <= 0 -- so it
