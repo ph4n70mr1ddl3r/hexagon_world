@@ -87,6 +87,12 @@ export class Noise3D {
 
 // Fractal Brownian motion: layered octaves of noise, normalized to ~[-1, 1].
 export function fbm(n, x, y, z, octaves = 4, lacunarity = 2.0, gain = 0.5) {
+  // Reject non-finite loop parameters: octaves=Infinity looped forever, and
+  // infinite/NaN gain or lacunarity returned NaN or silently discarded the
+  // signal. (Finite values, including octaves <= 0, are unaffected.)
+  if (!Number.isFinite(octaves) || !Number.isFinite(lacunarity) || !Number.isFinite(gain)) {
+    throw new RangeError('fbm: octaves, lacunarity and gain must be finite');
+  }
   let amp = 1, freq = 1, sum = 0, norm = 0;
   for (let o = 0; o < octaves; o++) {
     sum += amp * n.noise(x * freq, y * freq, z * freq);

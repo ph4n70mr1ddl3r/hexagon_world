@@ -258,3 +258,25 @@ test('fbm normalization sums amplitude magnitudes (negative gain stays in [-1, 1
   assert.equal(fbm(noise, 0.3, 0.4, 0.5, 4), -0.07913155555555557);
   assert.equal(fbm(noise, 0.3, 0.4, 0.5, 4, 2, 0.5), -0.07913155555555557);
 });
+
+// fbm's loop parameters were never validated: octaves=Infinity made the
+// for-loop run forever (it never came back -- verified with a timeout kill),
+// gain=+/Infinity returned NaN (Inf/Inf normalization) despite the documented
+// finite ~[-1, 1] range, and NaN gain/lacunarity silently zeroed or diluted
+// the signal. Non-finite loop parameters have no well-defined value (an
+// infinite octave sum need not converge), so reject them -- the same way
+// goldbergGrid rejects a non-integer n -- instead of hanging or returning
+// garbage. Finite behaviour is unchanged, including octaves <= 0 -> 0 above.
+test('fbm rejects non-finite octaves/gain/lacunarity instead of hanging or returning NaN', () => {
+  const noise = new Noise3D(9);
+  for (const bad of [Infinity, -Infinity, NaN]) {
+    assert.throws(() => fbm(noise, 0.3, 0.4, 0.5, bad), RangeError, `octaves=${bad} should throw`);
+    assert.throws(() => fbm(noise, 0.3, 0.4, 0.5, 4, 2, bad), RangeError, `gain=${bad} should throw`);
+    assert.throws(() => fbm(noise, 0.3, 0.4, 0.5, 4, bad, 0.5), RangeError, `lacunarity=${bad} should throw`);
+  }
+  // Finite degenerate cases keep working (the loop simply never runs / the
+  // first octave is the whole signal).
+  assert.equal(fbm(noise, 0.3, 0.4, 0.5, 0), 0);
+  assert.equal(fbm(noise, 0.3, 0.4, 0.5, -2), 0);
+  assert.equal(fbm(noise, 0.3, 0.4, 0.5, 4, 2, 0), noise.noise(0.3, 0.4, 0.5));
+});
