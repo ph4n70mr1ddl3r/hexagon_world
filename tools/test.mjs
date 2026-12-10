@@ -5,6 +5,7 @@ import { buildBoard } from '../src/mesh.js';
 import { goldbergGrid } from '../src/hexgrid.js';
 import { Noise3D, fbm } from '../src/noise.js';
 import { buildWorld } from '../src/world.js';
+import { hashSeed } from '../src/rng.js';
 
 const key = (x, y, z) => `${Math.round(x * 1e4)},${Math.round(y * 1e4)},${Math.round(z * 1e4)}`;
 
@@ -142,4 +143,26 @@ test('fbm is finite and zero when there are no octaves', () => {
   }
   // And the normal path still layers octaves normally.
   assert.equal(fbm(noise, 0.1, 0.2, 0.3, 1), noise.noise(0.1, 0.2, 0.3));
+});
+
+// hashSeed is documented as FNV-1a, which is defined over octets: XOR each
+// byte, then multiply. The old implementation XORed each whole Unicode code
+// point in one step, which coincides with FNV-1a for ASCII but diverges for
+// any non-ASCII seed -- so e.g. a reference FNV-1a (over UTF-8 bytes) in
+// another implementation disagrees on 'café' or '🌍'. Expected values are
+// canonical FNV-1a-32 over the UTF-8 encoding; ASCII vectors also pin the
+// legacy hashes that existing ASCII-seeded worlds depend on.
+test('hashSeed is FNV-1a over the UTF-8 bytes of the seed', () => {
+  const vectors = new Map([
+    ['', 2166136261],
+    ['a', 3826002220],
+    ['foobar', 3214735720],
+    ['validator-seed', 1333486017], // ASCII: must not change (existing worlds)
+    ['café', 2821410889],
+    ['Ā', 2005931497],
+    ['🌍', 819108635],
+  ]);
+  for (const [seed, want] of vectors) {
+    assert.equal(hashSeed(seed), want, `hashSeed(${JSON.stringify(seed)}) = ${hashSeed(seed)}, want FNV-1a ${want}`);
+  }
 });

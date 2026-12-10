@@ -11,12 +11,32 @@ export function mulberry32(seed) {
   };
 }
 
-// FNV-1a: "coral-atoll-42" -> stable 32-bit int
+// FNV-1a: "coral-atoll-42" -> stable 32-bit int. FNV-1a is defined over
+// octets, so hash the UTF-8 bytes (one XOR + multiply per byte), not whole
+// code points -- otherwise non-ASCII seeds diverge from reference FNV-1a.
 export function hashSeed(str) {
   let h = 2166136261 >>> 0;
-  for (const ch of String(str)) {
-    h ^= ch.codePointAt(0);
+  const step = (byte) => {
+    h ^= byte;
     h = Math.imul(h, 16777619) >>> 0;
+  };
+  for (const ch of String(str)) {
+    const cp = ch.codePointAt(0);
+    if (cp < 0x80) {
+      step(cp);
+    } else if (cp < 0x800) {
+      step(0xc0 | (cp >> 6));
+      step(0x80 | (cp & 0x3f));
+    } else if (cp < 0x10000) {
+      step(0xe0 | (cp >> 12));
+      step(0x80 | ((cp >> 6) & 0x3f));
+      step(0x80 | (cp & 0x3f));
+    } else {
+      step(0xf0 | (cp >> 18));
+      step(0x80 | ((cp >> 12) & 0x3f));
+      step(0x80 | ((cp >> 6) & 0x3f));
+      step(0x80 | (cp & 0x3f));
+    }
   }
   return h;
 }
