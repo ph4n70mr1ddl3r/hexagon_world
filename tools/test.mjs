@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { buildBoard } from '../src/mesh.js';
 import { goldbergGrid } from '../src/hexgrid.js';
 import { Noise3D, fbm } from '../src/noise.js';
-import { buildWorld } from '../src/world.js';
+import { buildWorld, WATER_BIOMES } from '../src/world.js';
 import { hashSeed } from '../src/rng.js';
 
 const key = (x, y, z) => `${Math.round(x * 1e4)},${Math.round(y * 1e4)},${Math.round(z * 1e4)}`;
@@ -129,6 +129,38 @@ test('freezing shoreline tiles are ice, not beach', () => {
   assert.equal(tiles[30].biome, 'ice', `tile 30 (temp ${tiles[30].temp}) should be ice, got ${tiles[30].biome}`);
   // Warm beaches still exist -- the fix must not remove the biome outright.
   assert.ok(tiles.some((t) => t.biome === 'beach' && t.temp >= 0.09), 'warm beach tiles should still be classified beach');
+});
+
+// Frozen ocean fell through the cracks between classify's two branches:
+// sea-ice tiles were biome 'ice' with tile.land=false, but WATER_BIOMES
+// could not contain 'ice' without also claiming land ice (which legitimately
+// shares the name), so biome-based land calculations -- validate.mjs's land
+// % -- counted frozen ocean as land. And the water branch froze at
+// temp < 0.07 while land ice used temp < 0.09, so in the band [0.07, 0.09)
+// a tile froze iff it happened to sit above sea level, even though temp is
+// continuous across the coastline. Frozen ocean needs its own biome (same
+// colour, so rendering is unchanged) and the same freezing threshold.
+test('sea ice is a water biome and freezing uses one threshold', () => {
+  for (const [seed, n] of [['validator-seed', 4], ['validator-seed', 6], ['seed-0', 6], ['a', 5]]) {
+    const { tiles } = buildWorld(seed, n);
+    for (const tile of tiles) {
+      assert.equal(
+        tile.land,
+        !WATER_BIOMES.has(tile.biome),
+        `seed=${seed} n=${n}: tile ${tile.id} biome=${tile.biome} land=${tile.land} disagrees with WATER_BIOMES`
+      );
+      if (!tile.land && tile.temp < 0.09) {
+        assert.equal(
+          tile.biome,
+          'seaIce',
+          `seed=${seed} n=${n}: freezing ocean tile ${tile.id} (temp ${tile.temp}) is ${tile.biome}, want seaIce`
+        );
+      }
+    }
+    // These worlds really do have frozen ocean -- the fix must not make the
+    // ocean unfrozen, just name the frozen part correctly.
+    assert.ok(tiles.some((t) => t.biome === 'seaIce'), `seed=${seed} n=${n}: no seaIce tiles`);
+  }
 });
 
 // fbm normalizes by the summed amplitude, which is 0 for octaves <= 0 -- so it

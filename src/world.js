@@ -6,13 +6,16 @@ import { goldbergGrid } from './hexgrid.js';
 import { Noise3D, fbm } from './noise.js';
 import { hashSeed, mulberry32 } from './rng.js';
 
-export const WATER_BIOMES = new Set(['deepOcean', 'ocean', 'shore']);
+// 'ice' is deliberately absent: it is the land biome, frozen ocean is
+// 'seaIce' -- that way WATER_BIOMES membership and tile.land always agree.
+export const WATER_BIOMES = new Set(['deepOcean', 'ocean', 'shore', 'seaIce']);
 
 export const BIOME = {
   deepOcean: { name: 'Deep Ocean', color: 0x17335e },
   ocean:     { name: 'Ocean',      color: 0x215d94 },
   shore:     { name: 'Shallows',   color: 0x3d8fc4 },
   ice:       { name: 'Ice',        color: 0xd7e6ee },
+  seaIce:    { name: 'Sea Ice',    color: 0xd7e6ee },
   beach:     { name: 'Beach',      color: 0xd8c48e },
   desert:    { name: 'Desert',     color: 0xd9b36c },
   savanna:   { name: 'Savanna',    color: 0xafa558 },
@@ -34,7 +37,10 @@ const smoothstep = (a, b, x) => {
 
 function classify(e, sea, landH, temp, moist) {
   if (e <= sea) {
-    if (temp < 0.07) return 'ice';
+    // Same freezing threshold as land ice below: temp is continuous across
+    // the coastline, so what freezes must not depend on the side of sea
+    // level a tile sits on. Own biome so WATER_BIOMES and tile.land agree.
+    if (temp < 0.09) return 'seaIce';
     const d = sea - e;
     if (d > 0.26) return 'deepOcean';
     if (d > 0.05) return 'ocean';
