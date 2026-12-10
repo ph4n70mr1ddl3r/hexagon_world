@@ -55,6 +55,11 @@ function classify(e, sea, landH, temp, moist) {
 }
 
 export function buildWorld(seedStr, n = 5, seaLevel = 0) {
+  // Reject non-finite sea level: smoothstep(sea + 0.22, sea + 0.55, e) is
+  // NaN for sea = NaN/+/-Infinity, which poisoned every tile's elev/temp.
+  if (!Number.isFinite(seaLevel)) {
+    throw new RangeError('buildWorld: seaLevel must be finite');
+  }
   const grid = goldbergGrid(n);
   const seed = hashSeed(seedStr);
   const contN = new Noise3D(seed);

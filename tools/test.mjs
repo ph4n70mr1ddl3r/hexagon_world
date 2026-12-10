@@ -280,3 +280,32 @@ test('fbm rejects non-finite octaves/gain/lacunarity instead of hanging or retur
   assert.equal(fbm(noise, 0.3, 0.4, 0.5, -2), 0);
   assert.equal(fbm(noise, 0.3, 0.4, 0.5, 4, 2, 0), noise.noise(0.3, 0.4, 0.5));
 });
+
+// buildWorld never validated seaLevel. The mountain term calls
+// smoothstep(sea + 0.22, sea + 0.55, e), whose (b - a) denominator is NaN for
+// sea = NaN and Inf - Inf = NaN for sea = +/-Infinity, so every tile's elev
+// (and, via landH, its temp) became NaN. Classification then fell through
+// every comparison to the temperate land biomes, while tile.land
+// (e > sea) was false -- an all-NaN world whose land flag disagreed with
+// WATER_BIOMES on every tile, instead of a rejected parameter. Finite sea
+// levels are unaffected (goldbergGrid already rejects a bad n the same way).
+test('buildWorld rejects non-finite seaLevel instead of producing an all-NaN world', () => {
+  for (const sea of [NaN, Infinity, -Infinity]) {
+    assert.throws(() => buildWorld('x', 3, sea), RangeError, `seaLevel=${sea} should throw`);
+  }
+  // Finite sea levels still build finite worlds where land and biome agree.
+  for (const sea of [0, 0.25, -0.25]) {
+    const { tiles } = buildWorld('validator-seed', 4, sea);
+    for (const tile of tiles) {
+      assert.ok(
+        Number.isFinite(tile.elev) && Number.isFinite(tile.temp) && Number.isFinite(tile.moist),
+        `seaLevel=${sea}: tile ${tile.id} is not finite (elev=${tile.elev}, temp=${tile.temp})`
+      );
+      assert.equal(
+        tile.land,
+        !WATER_BIOMES.has(tile.biome),
+        `seaLevel=${sea}: tile ${tile.id} biome=${tile.biome} land=${tile.land} disagrees with WATER_BIOMES`
+      );
+    }
+  }
+});
