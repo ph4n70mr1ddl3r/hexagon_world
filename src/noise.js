@@ -90,7 +90,7 @@ export function fbm(n, x, y, z, octaves = 4, lacunarity = 2.0, gain = 0.5) {
   let amp = 1, freq = 1, sum = 0, norm = 0;
   for (let o = 0; o < octaves; o++) {
     sum += amp * n.noise(x * freq, y * freq, z * freq);
-    norm += amp;
+    norm += Math.abs(amp); // magnitudes: signed sum cancels for gain < 0
     amp *= gain;
     freq *= lacunarity;
   }

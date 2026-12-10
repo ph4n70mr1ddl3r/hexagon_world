@@ -220,3 +220,41 @@ test('hashSeed encodes lone surrogates as U+FFFD, like canonical UTF-8', () => {
   }
   assert.equal(hashSeed('\uD800'), hashSeed('\uFFFD'), 'lone surrogate must hash as U+FFFD');
 });
+
+// fbm normalizes by the summed amplitudes, but it summed them signed. With a
+// negative gain the per-octave amplitudes alternate in sign (1, -1, 1, ...),
+// so the signed sum cancels: for gain=-1 with an even octave count it is
+// exactly 0 and fbm returned 0 everywhere -- discarding real signal (e.g.
+// noise(x) - noise(2x) = -0.57 at the point below) -- and with an odd count
+// >= 3 the denominator stays 1 while the numerator sums up to 3 octaves, so
+// the output reached +/-2.59, far outside the documented ~[-1, 1]. The
+// normalization must sum amplitude magnitudes; for gain >= 0 (every in-repo
+// caller uses the default 0.5) that is identical to the old sum, so existing
+// worlds are unchanged -- pinned by the exact default-gain value below.
+test('fbm normalization sums amplitude magnitudes (negative gain stays in [-1, 1])', () => {
+  const noise = new Noise3D(9);
+
+  // gain=-1, 2 octaves: amplitudes 1, -1. Normalized by magnitudes this is
+  // the plain average of noise(x) and -noise(2x), not the old forced 0.
+  const two = fbm(noise, 0.3, 0.4, 0.5, 2, 2, -1);
+  const wantTwo = (noise.noise(0.3, 0.4, 0.5) - noise.noise(0.6, 0.8, 1.0)) / 2;
+  assert.ok(Math.abs(two - wantTwo) < 1e-12, `fbm(gain=-1, octaves=2) = ${two}, want ${wantTwo}`);
+  assert.notEqual(two, 0, 'fbm(gain=-1, octaves=2) discarded the signal as 0');
+
+  // Negative gains must stay within the documented ~[-1, 1] on a fixed grid
+  // (the old signed normalization put ~18% of these samples outside it).
+  for (const [octaves, gain] of [[3, -1], [4, -1], [4, -0.5], [3, -0.25]]) {
+    for (let i = 0; i < 24; i++) {
+      for (let j = 0; j < 24; j++) {
+        for (let k = 0; k < 24; k++) {
+          const v = fbm(noise, i * 0.173 - 2, j * 0.173 - 2, k * 0.173 - 2, octaves, 2, gain);
+          assert.ok(Math.abs(v) <= 1, `fbm(octaves=${octaves}, gain=${gain}) = ${v} outside [-1, 1]`);
+        }
+      }
+    }
+  }
+
+  // Positive gain (the default, used by every in-repo caller) is unchanged.
+  assert.equal(fbm(noise, 0.3, 0.4, 0.5, 4), -0.07913155555555557);
+  assert.equal(fbm(noise, 0.3, 0.4, 0.5, 4, 2, 0.5), -0.07913155555555557);
+});
