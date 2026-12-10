@@ -166,3 +166,25 @@ test('hashSeed is FNV-1a over the UTF-8 bytes of the seed', () => {
     assert.equal(hashSeed(seed), want, `hashSeed(${JSON.stringify(seed)}) = ${hashSeed(seed)}, want FNV-1a ${want}`);
   }
 });
+
+// A lone surrogate is ill-formed UTF-16 with no UTF-8 encoding. Canonical
+// UTF-8 encoding (TextEncoder / Buffer.from(s, 'utf8')) substitutes U+FFFD
+// for each lone surrogate. The hand-rolled encoder instead encoded the
+// surrogate code point itself as a 3-byte sequence (CESU-8, e.g. ED A0 80
+// for U+D800), which is not valid UTF-8 -- so hashSeed diverged from every
+// reference FNV-1a for seeds containing unpaired surrogates. Valid
+// surrogate *pairs* must still encode as their astral code point.
+test('hashSeed encodes lone surrogates as U+FFFD, like canonical UTF-8', () => {
+  const vectors = new Map([
+    ['\uFFFD', 55024714], // replacement char itself (anchor)
+    ['\uD800', 55024714], // lone lead surrogate -> one U+FFFD
+    ['\uDC00', 55024714], // lone trail surrogate -> one U+FFFD
+    ['\uD800\uD800', 468195463], // two lone surrogates -> two U+FFFD
+    ['a\uD800b', 1982953453],
+    ['\uD800\uDC00', 364204981], // valid pair = U+10000, NOT two replacements
+  ]);
+  for (const [seed, want] of vectors) {
+    assert.equal(hashSeed(seed), want, `hashSeed(${JSON.stringify(seed)}) = ${hashSeed(seed)}, want FNV-1a ${want}`);
+  }
+  assert.equal(hashSeed('\uD800'), hashSeed('\uFFFD'), 'lone surrogate must hash as U+FFFD');
+});

@@ -24,6 +24,12 @@ export function hashSeed(str) {
     const cp = ch.codePointAt(0);
     if (cp < 0x80) {
       step(cp);
+    } else if (cp >= 0xd800 && cp <= 0xdfff) {
+      // Lone surrogate (valid pairs arrive as one astral code point): no
+      // UTF-8 encoding exists, so canonical encoding substitutes U+FFFD.
+      step(0xef);
+      step(0xbf);
+      step(0xbd);
     } else if (cp < 0x800) {
       step(0xc0 | (cp >> 6));
       step(0x80 | (cp & 0x3f));
