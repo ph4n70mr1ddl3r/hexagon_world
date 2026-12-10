@@ -30,6 +30,12 @@ export class Noise3D {
   }
 
   noise(xin, yin, zin) {
+    // Reject non-finite coordinates: NaN cell indices / Inf-Inf offsets made
+    // every kernel term fail its `t > 0` test, silently returning a
+    // plausible-looking 0 indistinguishable from a genuine zero crossing.
+    if (!Number.isFinite(xin) || !Number.isFinite(yin) || !Number.isFinite(zin)) {
+      throw new RangeError('Noise3D.noise: coordinates must be finite');
+    }
     const { perm, permMod12 } = this;
     const F3 = 1 / 3;
     const G3 = 1 / 6;
@@ -92,6 +98,12 @@ export function fbm(n, x, y, z, octaves = 4, lacunarity = 2.0, gain = 0.5) {
   // signal. (Finite values, including octaves <= 0, are unaffected.)
   if (!Number.isFinite(octaves) || !Number.isFinite(lacunarity) || !Number.isFinite(gain)) {
     throw new RangeError('fbm: octaves, lacunarity and gain must be finite');
+  }
+  // Same for the sampling coordinates: noise() used to turn NaN/Infinity
+  // into a silent 0 (see Noise3D.noise), so validate here too -- fbm must
+  // not depend on the injected noise object's own checks.
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+    throw new RangeError('fbm: coordinates must be finite');
   }
   let amp = 1, freq = 1, sum = 0, norm = 0;
   for (let o = 0; o < octaves; o++) {

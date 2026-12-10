@@ -309,3 +309,30 @@ test('buildWorld rejects non-finite seaLevel instead of producing an all-NaN wor
     }
   }
 });
+
+// The sampling coordinates were the one input noise/fbm never validated.
+// For NaN the simplex cell indices are all NaN and every kernel term fails
+// its `t > 0` test, and for +/-Infinity the fractional offsets are
+// Inf - Inf = NaN -- so both entry points silently returned a plausible
+// looking 0 for garbage coordinates (verified: noise(NaN,0.2,0.3),
+// fbm(noise, Infinity, 0.2, 0.3, 4) both === 0), indistinguishable from a
+// genuine zero crossing. A NaN creeping into a caller's coordinates would
+// be masked as flat zero signal instead of surfacing. Reject non-finite
+// coordinates the same way fbm already rejects non-finite loop parameters
+// and buildWorld rejects a non-finite seaLevel. Finite coordinates are
+// unaffected (existing worlds unchanged), pinned by the exact value below.
+test('noise and fbm reject non-finite coordinates instead of silently returning 0', () => {
+  const noise = new Noise3D(9);
+  for (const bad of [NaN, Infinity, -Infinity]) {
+    for (const args of [[bad, 0.2, 0.3], [0.3, bad, 0.3], [0.3, 0.2, bad]]) {
+      assert.throws(() => noise.noise(...args), RangeError, `noise(${args}) should throw`);
+      assert.throws(() => fbm(noise, ...args, 4), RangeError, `fbm(${args}) should throw`);
+    }
+    // Even with no octaves to sample, a garbage coordinate is still garbage
+    // input -- it must not quietly become a 0 elevation contribution.
+    assert.throws(() => fbm(noise, bad, 0.2, 0.3, 0), RangeError, `fbm(octaves=0, x=${bad}) should throw`);
+  }
+  // Finite coordinates still work, with unchanged values.
+  assert.equal(fbm(noise, 0.3, 0.4, 0.5, 4), -0.07913155555555557);
+  assert.ok(Number.isFinite(noise.noise(0.3, 0.4, 0.5)));
+});
