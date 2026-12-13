@@ -505,3 +505,83 @@ test('mulberry32 and Noise3D reject non-finite seeds instead of silently collaps
   assert.equal(mulberry32(1.5)(), 0.6270739405881613);
   assert.ok(Number.isFinite(new Noise3D(9).noise(0.3, 0.4, 0.5)));
 });
+
+// Omitted arguments are garbage input too: Noise3D used to default its seed
+// to 0 (silently equalling Noise3D(0)) while mulberry32() threw, and
+// hashSeed String()-coerced junk (hashSeed(null) hashed the text "null" and
+// collided with the literal seed 'null') instead of surfacing the missing
+// seed. One policy everywhere: a missing/invalid seed is a RangeError.
+test('omitted seeds and non-string hashSeed inputs throw instead of coercing', () => {
+  assert.throws(() => new Noise3D(), RangeError, 'new Noise3D() should throw, not default to seed 0');
+  assert.throws(() => mulberry32(), RangeError, 'mulberry32() should throw');
+  for (const bad of [undefined, null, 42, 0]) {
+    assert.throws(() => hashSeed(bad), RangeError, `hashSeed(${String(bad)}) should throw`);
+  }
+  // buildWorld's defaulted arguments all stay callable and finite.
+  const w = buildWorld('defaults-probe');
+  assert.equal(w.tiles.length, 252, 'buildWorld() should default to n=5 (252 tiles)');
+  for (const t of w.tiles) {
+    assert.ok(Number.isFinite(t.elev) && Number.isFinite(t.temp) && Number.isFinite(t.moist), `tile ${t.id} not finite`);
+    assert.equal(t.land, !WATER_BIOMES.has(t.biome), `tile ${t.id} land/biome disagree`);
+  }
+});
+
+// Corner winding is the board's orientation contract: mesh.js relies on
+// corners being CCW seen from outside (top-cap fan and wall winding both
+// assume it), and a reversed sort in hexgrid.js would render every
+// triangle inside-out. The winding check lived only in validate.mjs --
+// npm test alone must guard it too. Newell normal must point outward;
+// goldbergGrid must also be bit-for-bit deterministic (buildWorld's
+// determinism rests on it).
+test('goldbergGrid corners wind CCW/outward and the grid builds deterministically', () => {
+  for (const n of [1, 2, 5]) {
+    const a = goldbergGrid(n);
+    const b = goldbergGrid(n);
+    assert.equal(b.tiles.length, a.tiles.length, `n=${n}: tile count differs across builds`);
+    for (let i = 0; i < a.tiles.length; i++) {
+      const ta = a.tiles[i];
+      const tb = b.tiles[i];
+      assert.deepEqual(tb.center, ta.center, `n=${n} tile ${i}: center differs across builds`);
+      assert.deepEqual(tb.corners, ta.corners, `n=${n} tile ${i}: corners differ across builds`);
+      assert.deepEqual(tb.neighbors, ta.neighbors, `n=${n} tile ${i}: neighbors differ across builds`);
+      assert.equal(tb.isPent, ta.isPent, `n=${n} tile ${i}: isPent differs across builds`);
+
+      let nx = 0, ny = 0, nz = 0;
+      const cs = ta.corners;
+      for (let k = 0; k < cs.length; k++) {
+        const p = cs[k];
+        const q = cs[(k + 1) % cs.length];
+        nx += p[1] * q[2] - p[2] * q[1];
+        ny += p[2] * q[0] - p[0] * q[2];
+        nz += p[0] * q[1] - p[1] * q[0];
+      }
+      assert.ok(
+        nx * ta.center[0] + ny * ta.center[1] + nz * ta.center[2] > 0,
+        `n=${n} tile ${i}: corners not CCW/outward (Newell normal points inward)`
+      );
+    }
+  }
+});
+
+// three is loaded two ways: npm for these headless tests and the jsdelivr
+// import map for the page. Both must be the exact same version -- a caret
+// range (or a bumped import map) would let the tests exercise one three
+// while the page runs another, and color-management behavior (pinned by
+// the color test above) differs between releases.
+test('three version is pinned identically in package.json, the lockfile, and the import map', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+  const lock = JSON.parse(await readFile(new URL('../package-lock.json', import.meta.url), 'utf8'));
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const spec = pkg.devDependencies.three;
+  assert.ok(/^\d+\.\d+\.\d+$/.test(spec), `package.json three spec "${spec}" is not an exact version (caret ranges drift)`);
+  assert.equal(lock.packages['node_modules/three'].version, spec, 'lockfile three version differs from package.json');
+  assert.equal(lock.packages[''].devDependencies.three, spec, 'lockfile root spec differs from package.json');
+  assert.ok(
+    html.includes(`three@${spec}/build/three.module.js`),
+    `index.html import map does not load three@${spec} -- the page would run a different three than the tests`
+  );
+  const THREE = await import('three');
+  // REVISION is the bare minor ("160" for 0.160.0).
+  assert.equal(THREE.REVISION, spec.split('.')[1], 'installed three REVISION differs from the pinned version');
+});

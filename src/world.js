@@ -101,5 +101,9 @@ export function buildWorld(seedStr, n = 5, seaLevel = 0) {
     tile.biome = classify(e, sea, landH, temp, moist);
   }
 
-  return { grid, tiles: grid.tiles, sea, n, seed };
+  // grid.tiles is the same array as tiles (one source of truth). The old
+  // sea/n/seed fields were unused by every consumer, and `seed` held the
+  // 32-bit hash integer, not the seedStr input -- misleading if read as
+  // "the seed the user passed".
+  return { grid, tiles: grid.tiles };
 }

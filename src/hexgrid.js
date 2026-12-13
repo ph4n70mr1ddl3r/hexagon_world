@@ -8,7 +8,10 @@
 // pure-hexagon tiling and demands exactly 12 pentagons.
 
 function normalize(v) {
-  const l = Math.hypot(v[0], v[1], v[2]) || 1;
+  // No `|| 1` fallback: a zero input here is a construction bug, and
+  // dividing by 1 would silently return a non-unit "unit" vector and
+  // poison every winding/angle computation downstream.
+  const l = Math.hypot(v[0], v[1], v[2]);
   return [v[0] / l, v[1] / l, v[2] / l];
 }
 

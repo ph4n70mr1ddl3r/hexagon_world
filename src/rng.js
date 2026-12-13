@@ -24,8 +24,14 @@ export function mulberry32(seed) {
 const utf8Encoder = new TextEncoder();
 
 export function hashSeed(str) {
+  // Reject non-strings instead of String()-coercing them: hashSeed(null)
+  // would silently hash the text "null", so a missing seed would collide
+  // with the literal seed 'null' instead of surfacing as an error.
+  if (typeof str !== 'string') {
+    throw new RangeError('hashSeed: seed must be a string');
+  }
   let h = 2166136261 >>> 0;
-  for (const byte of utf8Encoder.encode(String(str))) {
+  for (const byte of utf8Encoder.encode(str)) {
     h ^= byte;
     h = Math.imul(h, 16777619) >>> 0;
   }

@@ -28,6 +28,9 @@ controls.enableDamping = true;
 controls.dampingFactor = 0.06;
 controls.minDistance = 1.3;
 controls.maxDistance = 12;
+// No panning: the hint/README document orbit + zoom only, and a pan can
+// fling the board off-screen with no obvious way back.
+controls.enablePan = false;
 controls.autoRotate = true;
 controls.autoRotateSpeed = 0.7;
 controls.addEventListener('start', () => { controls.autoRotate = false; });
@@ -157,6 +160,9 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  // Re-apply on resize: dragging the window onto a display with a
+  // different devicePixelRatio otherwise leaves the canvas under/over-sized.
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
 });
 

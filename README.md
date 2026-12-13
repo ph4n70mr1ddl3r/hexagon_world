@@ -12,7 +12,7 @@ python3 -m http.server 8080
 # open http://localhost:8080
 ```
 
-(three.js loads from a CDN via import map; the `npm i three` copy in `node_modules/` is only for the headless tests, not the page. Node >= 18 is required — the tests use the built-in `node:test` runner. Run `npm install --include=dev` once for a local copy (three is a devDependency; a bare `npm install` with `omit=dev` configured skips it and the tests then fail to import); a Content-Security-Policy in `index.html` restricts external loads to the jsdelivr CDN.)
+(three.js loads from a CDN via import map; the `npm i three` copy in `node_modules/` is only for the headless tests, not the page. Node >= 18 is required — the tests use the built-in `node:test` runner. Run `npm install --include=dev` once for a local copy (three is a devDependency; a bare `npm install` with `omit=dev` configured skips it and the tests then fail to import); a Content-Security-Policy in `index.html` restricts external loads to the jsdelivr CDN. three is exact-pinned identically in `package.json`, `package-lock.json`, and the import map — a test fails if they ever drift apart, since the tests must exercise the same three the page runs.)
 
 ## The board
 

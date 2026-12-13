@@ -11,8 +11,11 @@ const GRAD3 = new Float32Array([
 ]);
 
 export class Noise3D {
-  constructor(seed = 0) {
-    // Validate before the `>>> 0` coercion below can collapse garbage to 0.
+  constructor(seed) {
+    // No default: an omitted seed is garbage input like any other -- the
+    // old `seed = 0` made new Noise3D() silently equal Noise3D(0), while
+    // mulberry32() with no arg throws. Validate before the `>>> 0`
+    // coercion below can collapse garbage to 0.
     if (!Number.isFinite(seed)) {
       throw new RangeError('Noise3D: seed must be finite');
     }
