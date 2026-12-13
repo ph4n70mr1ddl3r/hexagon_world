@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#000000" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='50,5 95,27 95,72 50,95 5,72 5,27' fill='%235b8cba'/></svg>" />
@@ -36,7 +36,20 @@
       max-width: 280px;
       pointer-events: none;
     }
-    #hint { position: fixed; bottom: 14px; left: 14px; opacity: 0.45; font-size: 11px; pointer-events: none; }
+    /* The #info rule above sets no display, so it defaults to block --
+       and author display rules override the UA's [hidden]{display:none},
+       leaving an empty bordered box visible before the first click.
+       Spell the hidden state out so the panel only appears on a pick. */
+    #info[hidden] { display: none; }
+    /* Same panel treatment as #ui/#info: bare 45%-opacity text over the
+       bright board tiles was near-unreadable (and failed the eye even
+       where it measured "visible"). */
+    #hint {
+      position: fixed; bottom: 14px; left: 14px;
+      background: var(--panel); border: 1px solid var(--line);
+      border-radius: 10px; padding: 10px 14px; backdrop-filter: blur(8px);
+      font-size: 11px; pointer-events: none;
+    }
   </style>
   <script type="importmap">
     {

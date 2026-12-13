@@ -58,10 +58,20 @@ function classify(e, sea, landH, temp, moist) {
 }
 
 export function buildWorld(seedStr, n = 5, seaLevel = 0) {
+  // Validate every parameter before building the grid: a bad seaLevel or
+  // seed must fail fast, not after goldbergGrid has done the expensive
+  // (and, for large n, memory-heavy) work only to throw it away.
   // Reject non-finite sea level: smoothstep(sea + 0.22, sea + 0.55, e) is
   // NaN for sea = NaN/+/-Infinity, which poisoned every tile's elev/temp.
   if (!Number.isFinite(seaLevel)) {
     throw new RangeError('buildWorld: seaLevel must be finite');
+  }
+  // Same for the seed: hashSeed rejects non-strings, and that check must
+  // run before the grid build for the same fail-fast reason (the old
+  // order reported a bad-n error for buildWorld(42, 0) instead of the
+  // bad-seed error that is actually wrong).
+  if (typeof seedStr !== 'string') {
+    throw new RangeError('buildWorld: seed must be a string');
   }
   const grid = goldbergGrid(n);
   const seed = hashSeed(seedStr);

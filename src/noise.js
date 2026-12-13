@@ -111,6 +111,15 @@ export class Noise3D {
 
 // Fractal Brownian motion: layered octaves of noise, normalized to ~[-1, 1].
 export function fbm(n, x, y, z, octaves = 4, lacunarity = 2.0, gain = 0.5) {
+  // The noise source is a duck-typed dependency: without a noise() method
+  // every octave throws a confusing TypeError deep in the loop (or, with
+  // octaves <= 0, silently returns 0 without ever touching it). Reject it
+  // up front with a clear TypeError -- a wrong-typed argument, not a
+  // wrong-valued one, hence TypeError rather than the RangeError used for
+  // this function's value checks below.
+  if (!n || typeof n.noise !== 'function') {
+    throw new TypeError('fbm: first argument must be a noise object with a noise(x, y, z) method');
+  }
   // Reject non-finite loop parameters: octaves=Infinity looped forever, and
   // infinite/NaN gain or lacunarity returned NaN or silently discarded the
   // signal. (Finite values, including octaves <= 0, are unaffected.)

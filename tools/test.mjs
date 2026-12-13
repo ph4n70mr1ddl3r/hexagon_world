@@ -581,6 +581,13 @@ test('three version is pinned identically in package.json, the lockfile, and the
     html.includes(`three@${spec}/build/three.module.js`),
     `index.html import map does not load three@${spec} -- the page would run a different three than the tests`
   );
+  // The addons path is a second import-map entry resolving through the
+  // same pinned package (OrbitControls loads from it): bump one without
+  // the other and the page mixes two threes. Pin both.
+  assert.ok(
+    html.includes(`three@${spec}/examples/jsm/`),
+    `index.html import map addons path does not load three@${spec} -- the page would mix two threes`
+  );
   const THREE = await import('three');
   // REVISION is the bare minor ("160" for 0.160.0).
   assert.equal(THREE.REVISION, spec.split('.')[1], 'installed three REVISION differs from the pinned version');
@@ -630,6 +637,28 @@ test('overlay panels in index.html are pointer-events:none so drags reach the ca
   assert.ok(!/canvas\s*\{[^}]*touch-action/.test(html), 'canvas touch-action duplicates OrbitControls -- keep it out of the CSS');
 });
 
+// #info starts hidden (main.js unhides it on the first pick), but the
+// #info rule sets no display, so the element defaults to block and author
+// rules outside the UA sheet override the UA's [hidden]{display:none} --
+// verified in a real browser: an empty bordered box sat in the corner
+// before any click. And #hint was bare 45%-opacity text over bright tiles,
+// near-unreadable in the same screenshot. Both need explicit CSS guards.
+test('#info hidden state and #hint panel are explicit in index.html', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const hiddenRule = html.match(/#info\[hidden\]\s*\{[^}]*\}/)?.[0] ?? '';
+  assert.ok(
+    /display:\s*none/.test(hiddenRule),
+    `#info[hidden] must set display:none or the empty panel shows before the first click: ${hiddenRule || '(missing rule)'}`
+  );
+  const hintRule = html.match(/#hint\s*\{[^}]*\}/)?.[0] ?? '';
+  assert.ok(
+    /background:\s*var\(--panel\)/.test(hintRule),
+    `#hint must carry the panel background like #ui/#info or its text sits bare over the bright board: ${hintRule}`
+  );
+  assert.ok(!/opacity:\s*0\.45/.test(hintRule), `#hint must not dim to 0.45 opacity over the board: ${hintRule}`);
+});
+
 // main.js paints the clear color as plain JS; it must be black so the page
 // background (index.html body, #000000), the clear color, and the theme
 // color all agree -- no navy-on-black seam between page edge and canvas.
@@ -661,6 +690,11 @@ test('CSP in index.html allows the data-URI favicon without loosening script/sty
   assert.ok(/img-src[^;]*data:/.test(csp), `CSP must allow data: images or the favicon is blocked: ${csp}`);
   assert.ok(csp.includes("default-src 'self'"), 'CSP default-src must stay locked to self');
   assert.ok(/script-src[^;]*cdn\.jsdelivr\.net/.test(csp), 'CSP script-src must allow the jsdelivr CDN');
+  // Plugin content and base-tag hijacking are never needed here; without
+  // these, default-src 'self' still permits same-origin objects and a
+  // relative <base> could redirect relative module loads.
+  assert.ok(/object-src\s+'none'/.test(csp), `CSP must deny plugin objects (object-src 'none'): ${csp}`);
+  assert.ok(/base-uri\s+'self'/.test(csp), `CSP must pin base-uri to self: ${csp}`);
 });
 
 // buildWorld's seedStr must be a string: it routes through hashSeed, which
@@ -671,4 +705,41 @@ test('buildWorld rejects non-string seeds', () => {
   for (const bad of [42, null, undefined, {}, []]) {
     assert.throws(() => buildWorld(bad, 3), RangeError, `buildWorld(${String(bad)}) should throw RangeError`);
   }
+});
+
+// buildWorld validated its parameters only after building the grid:
+// goldbergGrid ran first, so a bad seed reported goldbergGrid's bad-n
+// error (buildWorld(42, 0) blamed n), and a bad seaLevel still paid the
+// full grid build before throwing. Every parameter check must run before
+// goldbergGrid -- fail fast on the argument that is actually wrong.
+test('buildWorld validates seed and seaLevel before building the grid', () => {
+  assert.throws(
+    () => buildWorld(42, 0),
+    (e) => e instanceof RangeError && /seed must be a string/.test(e.message),
+    'bad seed + bad n should blame the seed, not n'
+  );
+  assert.throws(
+    () => buildWorld('ok', 0, NaN),
+    (e) => e instanceof RangeError && /seaLevel must be finite/.test(e.message),
+    'bad seaLevel + bad n should blame seaLevel, not n'
+  );
+  assert.throws(
+    () => buildWorld(42, 3, NaN),
+    (e) => e instanceof RangeError && /seaLevel must be finite/.test(e.message),
+    'seaLevel is checked before the seed (both bad: seaLevel wins)'
+  );
+});
+
+// fbm duck-types its noise source: a null/object without noise() used to
+// throw a confusing TypeError mid-loop ("Cannot read properties of null")
+// -- or silently return 0 when octaves <= 0 without ever touching it.
+// Reject a missing noise() up front with a clear TypeError; a real
+// Noise3D (and any duck-typed {noise} object) still works.
+test('fbm rejects a noise argument without a noise() method', () => {
+  for (const bad of [null, undefined, {}, { noise: 42 }, 'noise', 0]) {
+    assert.throws(() => fbm(bad, 0.1, 0.2, 0.3, 4), TypeError, `fbm(${String(bad)}, ...) should throw TypeError`);
+    assert.throws(() => fbm(bad, 0.1, 0.2, 0.3, 0), TypeError, `fbm(${String(bad)}, octaves=0) should throw TypeError, not silently return 0`);
+  }
+  const stub = { noise: () => 0.25 };
+  assert.equal(fbm(stub, 0.1, 0.2, 0.3, 1), 0.25, 'a duck-typed {noise} stub should still work');
 });

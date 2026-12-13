@@ -120,6 +120,8 @@ function showTile(id) {
   scene.add(highlight);
 
   // Solid fill covering the tile, floating just above the board surface.
+  // Fan winding (0, k, k+1) matches the board's top-cap fan in mesh.js,
+  // so the fill's triangles face outward like the tiles they cover.
   const fr = meta.topR * 1.003;
   const cs = meta.corners;
   const verts = [];

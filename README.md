@@ -29,7 +29,7 @@ Why 12 pentagons and not zero? Euler's formula `V − E + F = 2` forbids an all-
 | `src/hexgrid.js` | the tiling: icosahedron → subdivide → dual → tiles + adjacency; owns `BOARD_N` (24, the shipped size) |
 | `src/mesh.js` | two-color flat board geometry; re-exports `BOARD_N` |
 | `src/main.js` | scene, orbit controls, click picking |
-| `src/world.js` `src/noise.js` `src/rng.js` | parked terrain/biome generator from earlier iterations (not rendered, still exercised by `npm run validate`) — likely useful when the game needs rules |
+| `src/world.js` `src/noise.js` `src/rng.js` | parked terrain/biome generator from earlier iterations (not rendered; `buildWorld` gets a smoke check in `npm run validate`, and all three are unit-tested by `npm test`) — likely useful when the game needs rules |
 
 ## Validate the math
 
