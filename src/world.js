@@ -35,19 +35,22 @@ const smoothstep = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 
+// One freezing threshold for both sides of the coastline: temp is
+// continuous across sea level, so what freezes must not depend on which
+// side the tile sits on.
+const FREEZE = 0.09;
+
 function classify(e, sea, landH, temp, moist) {
   if (e <= sea) {
-    // Same freezing threshold as land ice below: temp is continuous across
-    // the coastline, so what freezes must not depend on the side of sea
-    // level a tile sits on. Own biome so WATER_BIOMES and tile.land agree.
-    if (temp < 0.09) return 'seaIce';
+    // Own biome so WATER_BIOMES and tile.land agree (see FREEZE above).
+    if (temp < FREEZE) return 'seaIce';
     const d = sea - e;
     if (d > 0.26) return 'deepOcean';
     if (d > 0.05) return 'ocean';
     return 'shore';
   }
   if (landH > 0.3) return temp < 0.5 ? 'snow' : 'rock';
-  if (temp < 0.09) return 'ice'; // before beach: a freezing shoreline is ice, not sand
+  if (temp < FREEZE) return 'ice'; // before beach: a freezing shoreline is ice, not sand
   if (landH < 0.014) return 'beach';
   if (temp < 0.3) return moist > 0.5 ? 'taiga' : 'tundra';
   if (temp > 0.62) return moist > 0.6 ? 'jungle' : moist > 0.34 ? 'savanna' : 'desert';

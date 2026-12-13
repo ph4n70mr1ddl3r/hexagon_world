@@ -16,7 +16,7 @@ python3 -m http.server 8080
 
 ## The board
 
-- Goldberg polyhedron **GP(24,0)**: 5,762 tiles = **5,750 hexagons + 12 pentagons**, flat, fixed. No options, no terrain — pure tiles.
+- Goldberg polyhedron **GP(24,0)**: 5,762 tiles = **5,750 hexagons + 12 pentagons**, flat, fixed size. The rendered board is pure tiles — no terrain (the parked generator below is library code only, not wired into the page).
 - Hexagons: `#5b8cba` · Pentagons: `#e8743c` (constants at the top of `src/mesh.js`)
 - drag to orbit, scroll to zoom, click a tile to identify it
 
@@ -37,4 +37,4 @@ Why 12 pentagons and not zero? Euler's formula `V − E + F = 2` forbids an all-
 npm run validate
 ```
 
-Checks tile counts, 12-pentagon invariant, adjacency symmetry, corner winding and `V − E + F = 2` for n = 1..6.
+Checks tile counts, 12-pentagon invariant, adjacency symmetry, corner winding and `V − E + F = 2` for n = 1..6 and the shipped n = 24 board — plus a parked-world smoke check. `npm test` runs the unit tests in `tools/test.mjs`.

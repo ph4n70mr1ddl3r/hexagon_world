@@ -56,13 +56,14 @@ for (const n of SIZES) {
 
 const w = buildWorld('validator-seed', 4, 0);
 const hist = {};
-let finite = true;
 for (const t of w.tiles) {
   check(BIOME[t.biome], `unknown biome ${t.biome}`);
-  finite &&= Number.isFinite(t.elev) && Number.isFinite(t.temp) && Number.isFinite(t.moist);
+  check(
+    Number.isFinite(t.elev) && Number.isFinite(t.temp) && Number.isFinite(t.moist),
+    `tile ${t.id} has non-finite terrain values`
+  );
   hist[t.biome] = (hist[t.biome] || 0) + 1;
 }
-check(finite, 'non-finite terrain values');
 const landPct = Math.round((100 * w.tiles.filter((t) => !WATER_BIOMES.has(t.biome)).length) / w.tiles.length);
 check(landPct > 10 && landPct < 95, `suspicious land fraction ${landPct}%`);
 console.log(`world n=4: land ${landPct}%  |  ${Object.entries(hist).map(([k, v]) => `${k}:${v}`).join(' ')}`);

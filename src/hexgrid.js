@@ -100,17 +100,22 @@ export function goldbergGrid(n) {
     const u = normalize(cross(helper, center));
     const v = cross(center, u);
 
-    const corners = incident[i].map((ti) => cents[ti]);
-    corners.sort((p, q) => {
-      const wp = normalize([p[0] - center[0] * dot(p, center), p[1] - center[1] * dot(p, center), p[2] - center[2] * dot(p, center)]);
-      const wq = normalize([q[0] - center[0] * dot(q, center), q[1] - center[1] * dot(q, center), q[2] - center[2] * dot(q, center)]);
-      return Math.atan2(dot(wp, v), dot(wp, u)) - Math.atan2(dot(wq, v), dot(wq, u));
+    // Precompute each corner's tangent-plane angle once: sorting otherwise
+    // re-projects both operands on every comparison (~15 comparisons per
+    // 6-corner tile, all recomputing normalize+atan2 for the same points).
+    const corners = incident[i].map((ti) => {
+      const p = cents[ti];
+      const d = dot(p, center);
+      const w = normalize([p[0] - center[0] * d, p[1] - center[1] * d, p[2] - center[2] * d]);
+      return { p, a: Math.atan2(dot(w, v), dot(w, u)) };
     });
+    corners.sort((x, y) => x.a - y.a);
+    const ordered = corners.map((c) => c.p);
 
     return {
       id: i,
       center, // unit vector
-      corners, // unit vectors, CCW seen from outside
+      corners: ordered, // unit vectors, CCW seen from outside
       neighbors: [...neighborSets[i]].sort((x, y) => x - y),
       isPent: baseSet.has(i),
     };

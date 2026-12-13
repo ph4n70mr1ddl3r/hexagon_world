@@ -1,6 +1,12 @@
 // Deterministic PRNG + string->seed hashing.
 
 export function mulberry32(seed) {
+  // Reject non-finite seeds: `seed >>> 0` silently maps NaN/Infinity (and
+  // non-numeric junk like 'x'/null) all to 0, so distinct garbage seeds
+  // produced identical streams instead of surfacing as errors.
+  if (!Number.isFinite(seed)) {
+    throw new RangeError('mulberry32: seed must be finite');
+  }
   let a = seed >>> 0;
   return function () {
     a |= 0;

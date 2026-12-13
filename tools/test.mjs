@@ -5,7 +5,7 @@ import { buildBoard } from '../src/mesh.js';
 import { goldbergGrid } from '../src/hexgrid.js';
 import { Noise3D, fbm } from '../src/noise.js';
 import { buildWorld, WATER_BIOMES } from '../src/world.js';
-import { hashSeed } from '../src/rng.js';
+import { hashSeed, mulberry32 } from '../src/rng.js';
 
 const key = (x, y, z) => `${Math.round(x * 1e4)},${Math.round(y * 1e4)},${Math.round(z * 1e4)}`;
 
@@ -335,4 +335,48 @@ test('noise and fbm reject non-finite coordinates instead of silently returning 
   // Finite coordinates still work, with unchanged values.
   assert.equal(fbm(noise, 0.3, 0.4, 0.5, 4), -0.07913155555555557);
   assert.ok(Number.isFinite(noise.noise(0.3, 0.4, 0.5)));
+});
+
+// The non-finite checks on fbm's loop parameters covered Infinity/NaN, but
+// finite extremes still broke it: with |gain| large the amplitude overflowed
+// to Infinity and Inf/Inf returned NaN (gain=1e308, octaves=2000 with
+// gain=2), and with |lacunarity| > 1 and many octaves the sampling frequency
+// overflowed to Infinity, surfacing later as a confusing RangeError deep
+// inside noise(). fbm must stay finite and in [-1, 1] for every finite
+// input it accepts, and reject only the inputs with no well-defined value.
+// Ordinary behaviour is pinned exactly (gain=2, 4 octaves completes without
+// triggering the rescale, so it must match the pre-fix value).
+test('fbm stays finite for extreme-but-finite gain/octaves, and rejects frequency overflow up front', () => {
+  const noise = new Noise3D(9);
+
+  for (const [octaves, lacunarity, gain] of [[4, 2, 1e308], [4, 2, -1e308], [2000, 1, 2], [100, 1, 10]]) {
+    const v = fbm(noise, 0.3, 0.4, 0.5, octaves, lacunarity, gain);
+    assert.ok(Number.isFinite(v), `fbm(octaves=${octaves}, lacunarity=${lacunarity}, gain=${gain}) = ${v}, want finite`);
+    assert.ok(Math.abs(v) <= 1, `fbm(octaves=${octaves}, lacunarity=${lacunarity}, gain=${gain}) = ${v} outside [-1, 1]`);
+  }
+
+  // lacunarity^1999 overflows float: no well-defined sample positions, so
+  // reject with a clear error instead of noise()'s deep coordinate check.
+  assert.throws(() => fbm(noise, 0.3, 0.4, 0.5, 2000, 2, 0.5), RangeError);
+  assert.throws(() => fbm(noise, 0.3, 0.4, 0.5, 4, 1e308, 0.5), RangeError);
+
+  // Ordinary gains are unchanged by the rescale (it never triggers).
+  assert.equal(fbm(noise, 0.3, 0.4, 0.5, 4, 2, 2), 0.13438622222222232);
+  assert.equal(fbm(noise, 0.3, 0.4, 0.5, 4), -0.07913155555555557);
+});
+
+// mulberry32 and Noise3D coerce their seed with `>>> 0`, which silently maps
+// NaN, +/-Infinity and non-numeric junk ('x', null, ...) all to 0 -- so
+// distinct garbage seeds produced identical streams instead of surfacing as
+// errors, hiding upstream NaN bugs exactly like the coordinate checks fixed
+// above. Reject non-finite seeds; finite seeds (including fractional ones,
+// which truncate via >>> 0) are unchanged.
+test('mulberry32 and Noise3D reject non-finite seeds instead of silently collapsing to 0', () => {
+  for (const bad of [NaN, Infinity, -Infinity, 'x', null]) {
+    assert.throws(() => mulberry32(bad), RangeError, `mulberry32(${String(bad)}) should throw`);
+    assert.throws(() => new Noise3D(bad), RangeError, `new Noise3D(${String(bad)}) should throw`);
+  }
+  assert.equal(mulberry32(0)(), 0.26642920868471265);
+  assert.equal(mulberry32(1.5)(), 0.6270739405881613);
+  assert.ok(Number.isFinite(new Noise3D(9).noise(0.3, 0.4, 0.5)));
 });

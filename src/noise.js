@@ -12,6 +12,10 @@ const GRAD3 = new Float32Array([
 
 export class Noise3D {
   constructor(seed = 0) {
+    // Validate before the `>>> 0` coercion below can collapse garbage to 0.
+    if (!Number.isFinite(seed)) {
+      throw new RangeError('Noise3D: seed must be finite');
+    }
     const rand = mulberry32(seed >>> 0);
     const p = new Uint8Array(256);
     for (let i = 0; i < 256; i++) p[i] = i;
@@ -105,10 +109,29 @@ export function fbm(n, x, y, z, octaves = 4, lacunarity = 2.0, gain = 0.5) {
   if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
     throw new RangeError('fbm: coordinates must be finite');
   }
+  // freq = lacunarity^o grows without bound: for large |lacunarity| and
+  // octave counts it overflows to Infinity, after which x*freq is
+  // non-finite and noise() throws a confusing deep error. Reject up front
+  // instead (checked in log2 space, so the check itself cannot overflow).
+  if (octaves > 1 && Math.abs(lacunarity) > 1 &&
+      (Math.ceil(octaves) - 1) * Math.log2(Math.abs(lacunarity)) > 1024) {
+    throw new RangeError('fbm: lacunarity and octaves overflow the sampling frequency');
+  }
   let amp = 1, freq = 1, sum = 0, norm = 0;
   for (let o = 0; o < octaves; o++) {
     sum += amp * n.noise(x * freq, y * freq, z * freq);
     norm += Math.abs(amp); // magnitudes: signed sum cancels for gain < 0
+    // Rescale before amp can overflow on the next multiply: with |gain|
+    // large, amp reached Infinity and Inf/Inf made fbm return NaN for
+    // finite inputs. Halving sum, norm and amp together preserves
+    // sum/norm exactly, and ordinary gains never trigger this.
+    const limit = gain === 0 ? Infinity : Number.MAX_VALUE / (2 * Math.abs(gain));
+    while ((Math.abs(amp) > limit || Math.abs(sum) > 1e150 || norm > 1e150) &&
+           Number.isFinite(amp) && Number.isFinite(sum) && Number.isFinite(norm)) {
+      amp *= 0.5;
+      sum *= 0.5;
+      norm *= 0.5;
+    }
     amp *= gain;
     freq *= lacunarity;
   }

@@ -141,11 +141,12 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
   const hit = ray.intersectObjects([board], false)[0];
-  if (hit) showTile(hit.object.userData.faceTile[hit.faceIndex]);
-  else {
+  if (!hit) {
     $('#info').hidden = true;
     clearHighlight();
+    return;
   }
+  showTile(hit.object.userData.faceTile[hit.faceIndex]);
 });
 
 addEventListener('resize', () => {
