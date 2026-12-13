@@ -131,6 +131,14 @@ export function fbm(n, x, y, z, octaves = 4, lacunarity = 2.0, gain = 0.5) {
   // layers, as `o < octaves` always behaved) -- spelled out as `layers` so
   // the semantics are explicit rather than an accident of the loop bound.
   const layers = Math.ceil(octaves);
+  // Bound the layer count: with |lacunarity| <= 1 the frequency check below
+  // never fires, so a finite-but-absurd count (1e8 layers, ~6 s of noise
+  // calls) ran to completion -- the same unbounded-work class as the
+  // octaves=Infinity hang. 1e6 layers is far beyond any real fbm and still
+  // only tens of milliseconds, so reject past it instead of burning the time.
+  if (layers > 1e6) {
+    throw new RangeError('fbm: octaves must be at most 1000000');
+  }
   if (layers > 1 && Math.abs(lacunarity) > 1 &&
       (layers - 1) * Math.log2(Math.abs(lacunarity)) >= 1024) {
     throw new RangeError('fbm: lacunarity and octaves overflow the sampling frequency');

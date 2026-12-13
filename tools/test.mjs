@@ -585,3 +585,50 @@ test('three version is pinned identically in package.json, the lockfile, and the
   // REVISION is the bare minor ("160" for 0.160.0).
   assert.equal(THREE.REVISION, spec.split('.')[1], 'installed three REVISION differs from the pinned version');
 });
+
+// fbm rejected octaves=Infinity (it hung forever) and overflowed frequencies,
+// but a finite-but-absurd layer count with |lacunarity| <= 1 slips past the
+// frequency check and runs to completion -- measured 1e8 layers burn ~6.4 s
+// of noise calls. Same unbounded-work class, so cap the layer count like
+// goldbergGrid caps n; ordinary counts are unchanged (pinned exactly above).
+test('fbm rejects absurd-but-finite octave counts instead of burning seconds', () => {
+  const noise = new Noise3D(9);
+  for (const octaves of [1e8, 1_000_001]) {
+    assert.throws(
+      () => fbm(noise, 0.3, 0.4, 0.5, octaves, 1, 0.5),
+      RangeError,
+      `fbm(octaves=${octaves}) should throw RangeError`
+    );
+  }
+  // The bound itself is accepted; gain 0 zeroes every later octave, so a
+  // million layers still return exactly the first octave's signal.
+  assert.equal(
+    fbm(noise, 0.3, 0.4, 0.5, 1e6, 1, 0),
+    noise.noise(0.3, 0.4, 0.5),
+    'fbm at the 1e6 bound should keep the first-octave signal'
+  );
+});
+
+// index.html's CSP had no img-src, so default-src 'self' blocked the
+// data:-URI favicon -- the board silently shipped without its icon. Data-URI
+// images must stay allowed (favicon only); scripts/styles stay locked to
+// 'self' + the pinned CDN, which is the point of the policy.
+test('CSP in index.html allows the data-URI favicon without loosening script/style sources', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const csp = html.match(/Content-Security-Policy" content="([^"]+)"/)?.[1] ?? '';
+  assert.ok(csp, 'index.html has no Content-Security-Policy meta tag');
+  assert.ok(/img-src[^;]*data:/.test(csp), `CSP must allow data: images or the favicon is blocked: ${csp}`);
+  assert.ok(csp.includes("default-src 'self'"), 'CSP default-src must stay locked to self');
+  assert.ok(/script-src[^;]*cdn\.jsdelivr\.net/.test(csp), 'CSP script-src must allow the jsdelivr CDN');
+});
+
+// buildWorld's seedStr must be a string: it routes through hashSeed, which
+// rejects non-strings, so a numeric or missing seed fails fast with a
+// RangeError (same policy as every other seed input) instead of being
+// silently String()-coerced into hashing e.g. the text "42".
+test('buildWorld rejects non-string seeds', () => {
+  for (const bad of [42, null, undefined, {}, []]) {
+    assert.throws(() => buildWorld(bad, 3), RangeError, `buildWorld(${String(bad)}) should throw RangeError`);
+  }
+});

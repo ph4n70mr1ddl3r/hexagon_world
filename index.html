@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#04060c" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='50,5 95,27 95,72 50,95 5,72 5,27' fill='%235b8cba'/></svg>" />
@@ -20,11 +20,12 @@
       background: #04060c; color: var(--text);
       font: 13px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     }
-    canvas { display: block; }
+    canvas { display: block; touch-action: none; }
     #ui {
       position: fixed; top: 14px; left: 14px;
       background: var(--panel); border: 1px solid var(--line);
       border-radius: 10px; padding: 12px 14px; backdrop-filter: blur(8px);
+      pointer-events: none;
     }
     h1 { margin: 0; font-size: 14px; letter-spacing: 0.18em; color: var(--accent); font-weight: 600; }
     #stats { margin-top: 6px; opacity: 0.65; font-size: 11px; }
@@ -33,6 +34,7 @@
       background: var(--panel); border: 1px solid var(--line);
       border-radius: 10px; padding: 10px 14px; backdrop-filter: blur(8px);
       max-width: 280px;
+      pointer-events: none;
     }
     #hint { position: fixed; bottom: 14px; left: 14px; opacity: 0.45; font-size: 11px; }
   </style>
