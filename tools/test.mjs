@@ -431,7 +431,8 @@ test('noise and fbm reject finite coordinates whose cell arithmetic overflows', 
 // One error type for rejected parameters across the library. Oversized n is
 // bounded too: n=1000 would OOM-kill the process (uncatchably), and even the
 // old cap n=256 peaked at ~1.3 GB -- so the cap is 128 (163,842 tiles,
-// ~0.46 GB, still 5x the shipped board), failing fast with a catchable
+// ~0.46 GB, still more than 5x the shipped BOARD_N in tile count),
+// failing fast with a catchable
 // RangeError like any other bad parameter.
 test('goldbergGrid rejects a bad n with RangeError like every other parameter check', () => {
   for (const bad of [0, -1, 2.5, NaN, Infinity, '3', null, undefined, 129, 256, 1000, 1e6]) {
@@ -767,7 +768,7 @@ test('nearestTile and raySpherePoint back the groove-click fallback in main.js',
       );
     }
   }
-  // Validation mirrors the rest of the library: wrong type -> TypeError,
+  // Validation: wrong type -> TypeError,
   // wrong value (non-finite / zero vector / empty grid) -> RangeError.
   for (const bad of [null, undefined, 42, 'x']) {
     assert.throws(() => nearestTile(grid, bad), TypeError, `nearestTile(${String(bad)}) should throw TypeError`);
@@ -828,4 +829,54 @@ test('page tells touch users to pinch, shows a load error, and honors reduced mo
   assert.ok(/raySpherePoint\(ray\.ray/.test(main), 'main.js must test the ray against the sphere before resolving a miss');
   assert.ok(/opacity:\s*0\.35/.test(main) || /opacity:\s*0\.35/.test(html), 'highlight fill must be translucent so the tile color shows through');
   assert.ok(/__hexworldReadySoon/.test(html) && /__hexworldReadySoon/.test(main), 'load-error wiring must connect index.html to main.js');
+});
+
+// Extreme-but-finite seaLevel must stay finite end to end (only NaN/Infinity
+// are rejected, by the test above). The mountain smoothstep interval
+// (sea+0.22, sea+0.55) collapses to zero-width once |sea| passes ~2^51
+// (sea+0.22 === sea in doubles), so smoothstep divides by 0 -- but clamp()
+// maps the resulting +-Infinity/NaN quotient to 0 or 1, so elev/temp/moist
+// stay finite and land stays consistent with the biome. Pinning this guards
+// against a clamp/smoothstep refactor silently reintroducing an all-NaN
+// world at extreme sea levels (which the finite-check above would miss,
+// since these values pass it).
+test('buildWorld stays finite at extreme-but-finite seaLevel values', () => {
+  for (const sea of [100, 1e16, 1e308, -100, -1e16, -1e308]) {
+    const { tiles } = buildWorld('probe', 3, sea);
+    for (const tile of tiles) {
+      assert.ok(
+        Number.isFinite(tile.elev) && Number.isFinite(tile.temp) && Number.isFinite(tile.moist),
+        `seaLevel=${sea}: tile ${tile.id} is not finite (elev=${tile.elev}, temp=${tile.temp})`
+      );
+      assert.equal(
+        tile.land,
+        !WATER_BIOMES.has(tile.biome),
+        `seaLevel=${sea}: tile ${tile.id} biome=${tile.biome} land=${tile.land} disagrees with WATER_BIOMES`
+      );
+    }
+  }
+});
+
+// main.js picking guards a pinch: only the first pointer anchors a gesture,
+// a second finger must not re-anchor it, and the anchored pointer's
+// pointerup must not be read as a tap. A refactor dropping the
+// downPointerId checks would turn every pinch-zoom into a stray tile pick.
+// (Source-pattern test, like the overlay/CSP tests above: picking needs a
+// browser, but the contract is in the handler's structure.)
+test('pointer picking guards pinch with a single anchored pointer', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.ok(/let downPointerId = null/.test(main), 'main.js must track the anchored pointer id');
+  assert.ok(
+    /if \(downPointerId !== null\) return;/.test(main),
+    'main.js must ignore a second pointerdown (pinch) instead of re-anchoring the gesture'
+  );
+  assert.ok(
+    /if \(e\.pointerId === downPointerId\) downPointerId = null;/.test(main),
+    'main.js must release the anchor on pointercancel of the anchored pointer'
+  );
+  assert.ok(
+    /if \(downPointerId === null \|\| e\.pointerId !== downPointerId\) return;/.test(main),
+    'main.js must ignore pointerup from any pointer that did not anchor the gesture'
+  );
 });

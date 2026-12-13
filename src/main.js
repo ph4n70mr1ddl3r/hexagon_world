@@ -208,4 +208,4 @@ renderer.setAnimationLoop(() => {
 window.__hexworldReady = true;
 window.__hexworldReadySoon?.();
 const loadError = document.getElementById('load-error');
-if (loadError) loadError.hidden = true; // a board that loads after the 8s grace still clears the warning
+if (loadError) loadError.hidden = true; // a board that loads after the 3s grace still clears the warning

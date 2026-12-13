@@ -66,8 +66,9 @@ function boardGeometry(tiles) {
 // product -- O(tiles), but only on the rare click that lands in a groove
 // (see main.js). Tile centers are a spherical Voronoi diagram, so nearest
 // center is the tile whose full-size (unshrunk) cell contains the point.
-// Validation mirrors the rest of the library: wrong-typed input is a
-// TypeError, wrong-valued input (NaN/Infinity, zero vector) a RangeError.
+// Validation: wrong-typed input is a TypeError, wrong-valued input
+// (NaN/Infinity, zero vector) a RangeError -- the same split the rest of
+// the library uses for value checks.
 export function nearestTile(grid, dir) {
   if (!grid || !Array.isArray(grid.tiles)) {
     throw new TypeError('nearestTile: first argument must be a grid with a tiles array');

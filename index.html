@@ -91,6 +91,9 @@
     // genuinely stalled load. main.js clears the timeout and hides this
     // panel on success (including a late success past the grace).
     const t = setTimeout(() => {
+      // No optional chaining needed here: this inline script runs before
+      // main.js (in document order, same document, no body rewrite yet),
+      // so #load-error is in the DOM and this only fires after a 3s grace.
       if (!window.__hexworldReady) document.getElementById('load-error').hidden = false;
     }, 3000);
     window.__hexworldReadySoon = () => clearTimeout(t);

@@ -43,7 +43,8 @@ export function goldbergGrid(n) {
   // exhausting the heap. Measured on 28 GB: n=256 builds 655,362 tiles at
   // ~1.3 GB / 2.3 s -- heavy enough to OOM smaller heaps outright
   // (uncatchably), which is the failure this bound exists to prevent.
-  // n=128 (163,842 tiles, ~0.46 GB) is still 5x the shipped BOARD_N.
+  // n=128 (163,842 tiles, ~0.46 GB) is still more than 5x the shipped
+  // BOARD_N (=24) in tile count, and a much larger build in memory.
   if (!Number.isInteger(n) || n < 1 || n > 128) throw new RangeError('goldbergGrid: n must be an integer between 1 and 128');
 
   // Deduplicated vertex pool (keyed by rounded unit-vector coords).
