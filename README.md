@@ -1,6 +1,6 @@
-# hexworld
+# hexagon-world
 
-A flat board of **5,762 hexagonal tiles** covering a sphere — every hexagon one color, the 12 pentagons another. Built as the board for a board game.
+A flat board of **5,762 tiles** (5,750 hexagons + 12 pentagons) covering a sphere — every hexagon one color, the 12 pentagons another. Built as the board for a board game.
 
 Live: https://ph4n70mr1ddl3r.github.io/hexagon_world/
 
@@ -12,7 +12,7 @@ python3 -m http.server 8080
 # open http://localhost:8080
 ```
 
-(three.js loads from a CDN via import map; the `npm i three` copy in `node_modules/` is only for the headless tests, not the page. Node >= 18 is required — the tests use the built-in `node:test` runner. Run `npm install` once for a local copy; a Content-Security-Policy in `index.html` restricts external loads to the jsdelivr CDN.)
+(three.js loads from a CDN via import map; the `npm i three` copy in `node_modules/` is only for the headless tests, not the page. Node >= 18 is required — the tests use the built-in `node:test` runner. Run `npm install --include=dev` once for a local copy (three is a devDependency; a bare `npm install` with `omit=dev` configured skips it and the tests then fail to import); a Content-Security-Policy in `index.html` restricts external loads to the jsdelivr CDN.)
 
 ## The board
 

@@ -37,9 +37,11 @@ export const BOARD_N = 24; // the shipped board size: GP(24,0) -> 5,762 tiles
 
 export function goldbergGrid(n) {
   // Bound n so absurd sizes fail fast with a catchable error instead of
-  // exhausting the heap (~1.7 KB of JS objects per tile: n=512 already needs
-  // ~3.3 GB and n=1000 OOM-kills the process outright, uncatchably).
-  if (!Number.isInteger(n) || n < 1 || n > 256) throw new RangeError('goldbergGrid: n must be an integer between 1 and 256');
+  // exhausting the heap. Measured on 28 GB: n=256 builds 655,362 tiles at
+  // ~1.3 GB / 2.3 s -- heavy enough to OOM smaller heaps outright
+  // (uncatchably), which is the failure this bound exists to prevent.
+  // n=128 (163,842 tiles, ~0.46 GB) is still 5x the shipped BOARD_N.
+  if (!Number.isInteger(n) || n < 1 || n > 128) throw new RangeError('goldbergGrid: n must be an integer between 1 and 128');
 
   // Deduplicated vertex pool (keyed by rounded unit-vector coords).
   const verts = [];

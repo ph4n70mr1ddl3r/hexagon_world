@@ -136,12 +136,18 @@ export function fbm(n, x, y, z, octaves = 4, lacunarity = 2.0, gain = 0.5) {
   for (let o = 0; o < layers; o++) {
     sum += amp * n.noise(x * freq, y * freq, z * freq);
     norm += Math.abs(amp); // magnitudes: signed sum cancels for gain < 0
-    // Rescale before amp can overflow on the next multiply: with |gain|
-    // large, amp reached Infinity and Inf/Inf made fbm return NaN for
-    // finite inputs. Halving sum, norm and amp together preserves
-    // sum/norm exactly, and ordinary gains never trigger this.
-    const limit = gain === 0 ? Infinity : Number.MAX_VALUE / (2 * Math.abs(gain));
-    while ((Math.abs(amp) > limit || Math.abs(sum) > 1e150 || norm > 1e150) &&
+    // Rescale BEFORE amp *= gain can overflow it to Infinity: with |gain|
+    // large the old order let amp reach Infinity first (Inf/Inf -> NaN),
+    // and for |gain| > MAX/2 the old limit itself was 0 (2*|gain| overflowed
+    // to Infinity), halving every term to 0 and silently discarding the
+    // whole signal. Halving sum, norm and amp together preserves sum/norm
+    // exactly, so rescale until the upcoming multiply stays comfortably
+    // finite. Ordinary gains never trigger this: amp only ever grows when
+    // |gain| > 1, and only past 1e150 does the rescale engage.
+    // MAX_VALUE / 2 / |gain| (not MAX_VALUE / (2 * |gain|)): the latter
+    // overflows to Infinity for |gain| > MAX/2, making the limit 0.
+    const ampLimit = gain === 0 ? Infinity : Number.MAX_VALUE / 2 / Math.abs(gain);
+    while ((Math.abs(sum) > 1e150 || norm > 1e150 || Math.abs(amp) > ampLimit) &&
            Number.isFinite(amp) && Number.isFinite(sum) && Number.isFinite(norm)) {
       amp *= 0.5;
       sum *= 0.5;

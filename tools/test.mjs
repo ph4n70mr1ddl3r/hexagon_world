@@ -1,7 +1,7 @@
 // Headless tests for the board mesh. Run: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBoard, HEX_COLOR, PENT_COLOR, BOARD_N } from '../src/mesh.js';
+import { buildBoard, BOARD_N } from '../src/mesh.js';
 import { goldbergGrid } from '../src/hexgrid.js';
 import { Noise3D, fbm } from '../src/noise.js';
 import { buildWorld, WATER_BIOMES, FREEZE } from '../src/world.js';
@@ -344,7 +344,8 @@ test('noise and fbm reject non-finite coordinates instead of silently returning 
 // gain=2), and with |lacunarity| > 1 and many octaves the sampling frequency
 // overflowed to Infinity, surfacing later as a confusing RangeError deep
 // inside noise(). fbm must stay finite and in [-1, 1] for every finite
-// input it accepts, and reject only the inputs with no well-defined value.
+// input it accepts (and, per the next test, must not discard the signal at
+// extreme gains), and reject only the inputs with no well-defined value.
 // Ordinary behaviour is pinned exactly (gain=2, 4 octaves completes without
 // triggering the rescale, so it must match the pre-fix value).
 test('fbm stays finite for extreme-but-finite gain/octaves, and rejects frequency overflow up front', () => {
@@ -363,6 +364,24 @@ test('fbm stays finite for extreme-but-finite gain/octaves, and rejects frequenc
   // Ordinary gains are unchanged by the rescale (it never triggers).
   assert.equal(fbm(noise, 0.3, 0.4, 0.5, 4, 2, 2), 0.13438622222222232);
   assert.equal(fbm(noise, 0.3, 0.4, 0.5, 4), -0.07913155555555557);
+});
+
+// Extreme gains: for |gain| > MAX/2 the rescale limit MAX/(2|gain|) was 0
+// (2|gain| overflows to Infinity), so the rescale halved amp/sum/norm all
+// the way to 0 on the first octave -- fbm returned exactly 0 for every
+// input, discarding the signal just like the NaN cases above. The rescale
+// must preserve the signal (it only ever rescales sum/norm together).
+test('fbm preserves the signal at extreme gains instead of collapsing to 0', () => {
+  const noise = new Noise3D(9);
+  // One octave is the whole signal whatever the gain (amp cancels in sum/norm).
+  assert.equal(fbm(noise, 0.3, 0.4, 0.5, 1, 2, 1e308), noise.noise(0.3, 0.4, 0.5));
+  assert.equal(fbm(noise, 0.3, 0.4, 0.5, 1, 2, Number.MAX_VALUE), noise.noise(0.3, 0.4, 0.5));
+  // With a huge gain the last octave dominates: 4 octaves at gain 1e308
+  // reduce to the 8x-frequency octave (the same value gain 1e300 produced).
+  assert.equal(fbm(noise, 0.3, 0.4, 0.5, 4, 2, 1e308), 0.2769733333333334);
+  assert.equal(fbm(noise, 0.3, 0.4, 0.5, 4, 2, Number.MAX_VALUE), 0.2769733333333334);
+  assert.equal(fbm(noise, 0.3, 0.4, 0.5, 4, 2, -1e308), -0.2769733333333334);
+  assert.equal(fbm(noise, 0.3, 0.4, 0.5, 2, 2, 1e308), noise.noise(0.6, 0.8, 1.0));
 });
 
 // Finite coordinates can still overflow *inside* noise(): xin+yin+zin
@@ -410,12 +429,16 @@ test('noise and fbm reject finite coordinates whose cell arithmetic overflows', 
 // goldbergGrid threw a plain Error while every other validation in the
 // codebase throws RangeError, so a caller catching RangeError missed it.
 // One error type for rejected parameters across the library. Oversized n is
-// bounded too: n=1000 would OOM-kill the process (uncatchably), so it must
-// fail fast with a catchable RangeError like any other bad parameter.
+// bounded too: n=1000 would OOM-kill the process (uncatchably), and even the
+// old cap n=256 peaked at ~1.3 GB -- so the cap is 128 (163,842 tiles,
+// ~0.46 GB, still 5x the shipped board), failing fast with a catchable
+// RangeError like any other bad parameter.
 test('goldbergGrid rejects a bad n with RangeError like every other parameter check', () => {
-  for (const bad of [0, -1, 2.5, NaN, Infinity, '3', null, undefined, 257, 1000, 1e6]) {
+  for (const bad of [0, -1, 2.5, NaN, Infinity, '3', null, undefined, 129, 256, 1000, 1e6]) {
     assert.throws(() => goldbergGrid(bad), RangeError, `goldbergGrid(${String(bad)}) should throw RangeError`);
   }
+  // The cap itself is accepted (and builds the expected tile count).
+  assert.equal(goldbergGrid(128).tiles.length, 10 * 128 * 128 + 2);
 });
 
 // buildWorld's whole point is determinism from a seed string: the same seed
