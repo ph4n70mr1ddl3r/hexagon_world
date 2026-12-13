@@ -12,7 +12,7 @@ python3 -m http.server 8080
 # open http://localhost:8080
 ```
 
-(three.js loads from a CDN via import map — or vendor it with `npm i three`.)
+(three.js loads from a CDN via import map; the `npm i three` copy in `node_modules/` is only for the headless tests, not the page.)
 
 ## The board
 

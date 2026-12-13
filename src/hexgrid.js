@@ -34,7 +34,7 @@ const ICO_FACES = [
 ];
 
 export function goldbergGrid(n) {
-  if (!Number.isInteger(n) || n < 1) throw new Error('goldbergGrid: n must be an integer >= 1');
+  if (!Number.isInteger(n) || n < 1) throw new RangeError('goldbergGrid: n must be an integer >= 1');
 
   // Deduplicated vertex pool (keyed by rounded unit-vector coords).
   const verts = [];
@@ -56,7 +56,9 @@ export function goldbergGrid(n) {
   // Subdivide each icosa face into n^2 little triangles.
   const tris = [];
   for (const [a, b, c] of ICO_FACES) {
-    const A = verts[a], B = verts[b], C = verts[c];
+    // base[] maps icosahedron vertex -> pool id, so subdivision does not
+    // silently depend on the pool's insertion order matching ICO_VERTS_RAW.
+    const A = verts[base[a]], B = verts[base[b]], C = verts[base[c]];
     const g = []; // g[i][j] = vertex id at barycentric (i/n, j/n, 1-i/n-j/n)
     for (let i = 0; i <= n; i++) {
       g[i] = [];

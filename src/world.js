@@ -38,7 +38,7 @@ const smoothstep = (a, b, x) => {
 // One freezing threshold for both sides of the coastline: temp is
 // continuous across sea level, so what freezes must not depend on which
 // side the tile sits on.
-const FREEZE = 0.09;
+export const FREEZE = 0.09;
 
 function classify(e, sea, landH, temp, moist) {
   if (e <= sea) {

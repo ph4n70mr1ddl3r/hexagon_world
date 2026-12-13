@@ -1,10 +1,10 @@
 // Headless tests for the board mesh. Run: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBoard } from '../src/mesh.js';
+import { buildBoard, HEX_COLOR, PENT_COLOR } from '../src/mesh.js';
 import { goldbergGrid } from '../src/hexgrid.js';
 import { Noise3D, fbm } from '../src/noise.js';
-import { buildWorld, WATER_BIOMES } from '../src/world.js';
+import { buildWorld, WATER_BIOMES, FREEZE } from '../src/world.js';
 import { hashSeed, mulberry32 } from '../src/rng.js';
 
 const key = (x, y, z) => `${Math.round(x * 1e4)},${Math.round(y * 1e4)},${Math.round(z * 1e4)}`;
@@ -119,8 +119,8 @@ test('freezing shoreline tiles are ice, not beach', () => {
     const { tiles } = buildWorld(seed, n);
     for (const tile of tiles) {
       assert.ok(
-        !(tile.biome === 'beach' && tile.temp < 0.09),
-        `seed=${seed} n=${n}: tile ${tile.id} is beach at temp ${tile.temp} (< 0.09 ice threshold)`
+        !(tile.biome === 'beach' && tile.temp < FREEZE),
+        `seed=${seed} n=${n}: tile ${tile.id} is beach at temp ${tile.temp} (< FREEZE ice threshold)`
       );
     }
   }
@@ -128,7 +128,7 @@ test('freezing shoreline tiles are ice, not beach', () => {
   const { tiles } = buildWorld('validator-seed', 4);
   assert.equal(tiles[30].biome, 'ice', `tile 30 (temp ${tiles[30].temp}) should be ice, got ${tiles[30].biome}`);
   // Warm beaches still exist -- the fix must not remove the biome outright.
-  assert.ok(tiles.some((t) => t.biome === 'beach' && t.temp >= 0.09), 'warm beach tiles should still be classified beach');
+  assert.ok(tiles.some((t) => t.biome === 'beach' && t.temp >= FREEZE), 'warm beach tiles should still be classified beach');
 });
 
 // Frozen ocean fell through the cracks between classify's two branches:
@@ -149,7 +149,7 @@ test('sea ice is a water biome and freezing uses one threshold', () => {
         !WATER_BIOMES.has(tile.biome),
         `seed=${seed} n=${n}: tile ${tile.id} biome=${tile.biome} land=${tile.land} disagrees with WATER_BIOMES`
       );
-      if (!tile.land && tile.temp < 0.09) {
+      if (!tile.land && tile.temp < FREEZE) {
         assert.equal(
           tile.biome,
           'seaIce',
@@ -359,10 +359,110 @@ test('fbm stays finite for extreme-but-finite gain/octaves, and rejects frequenc
   // reject with a clear error instead of noise()'s deep coordinate check.
   assert.throws(() => fbm(noise, 0.3, 0.4, 0.5, 2000, 2, 0.5), RangeError);
   assert.throws(() => fbm(noise, 0.3, 0.4, 0.5, 4, 1e308, 0.5), RangeError);
-
   // Ordinary gains are unchanged by the rescale (it never triggers).
   assert.equal(fbm(noise, 0.3, 0.4, 0.5, 4, 2, 2), 0.13438622222222232);
   assert.equal(fbm(noise, 0.3, 0.4, 0.5, 4), -0.07913155555555557);
+});
+
+// Finite coordinates can still overflow *inside* noise(): xin+yin+zin
+// = Infinity sends the simplex cell indices to Infinity and the offsets to
+// NaN (Inf - Inf), and every kernel term then fails `t > 0`, so noise()
+// silently returned 0 -- the same masking the finite-coordinate check
+// fixed, one step deeper. noise() must reject the non-finite offsets, in
+// noise() itself and through fbm() (whose own inputs here are finite, so
+// the deep RangeError from noise() is the surface).
+test('noise and fbm reject finite coordinates whose cell arithmetic overflows', () => {
+  const noise = new Noise3D(9);
+  for (const [x, y, z] of [
+    [1e308, 1e308, 1e308], // sum overflows to Infinity -> cell indices Infinity, offsets NaN
+    [-1e308, -1e308, -1e308],
+    [1e308, 1e308, 0],
+    [1e308, 0, 0], // single huge coordinate: the skew pushes it to Infinity too
+  ]) {
+    assert.throws(() => noise.noise(x, y, z), RangeError, `noise(${x}, ${y}, ${z}) should throw`);
+    assert.throws(() => fbm(noise, x, y, z, 4), RangeError, `fbm(${x}, ${y}, ${z}) should throw`);
+  }
+  // Large-but-representable coordinates stay accepted and finite, even when
+  // their fractional precision is long gone (past 2^53 the offsets are
+  // coarse multiples, and an exact lattice point legitimately reads as 0).
+  assert.ok(Number.isFinite(noise.noise(100, 200, 300)));
+  assert.equal(noise.noise(1e200, 1e200, 1e200), 0); // exact lattice point: offsets are exactly 0
+  assert.ok(Number.isFinite(noise.noise(1e200, 1, 2)));
+  // The up-front frequency check's boundary: lacunarity 2 with 1025 layers
+  // (1024 * log2(2) = 1024) is rejected up front, since 2^1024 overflows;
+  // 1024 layers pass that check -- their deepest octave then samples at
+  // ~2^1023x the input, which overflows inside noise() instead (also a
+  // RangeError, verified here so neither path can silently return NaN/0).
+  assert.throws(
+    () => fbm(noise, 0.3, 0.4, 0.5, 1025, 2, 0.5),
+    (e) => e instanceof RangeError && /overflow the sampling frequency/.test(e.message)
+  );
+  assert.throws(
+    () => fbm(noise, 0.3, 0.4, 0.5, 1024, 2, 0.5),
+    (e) => e instanceof RangeError && /overflow the simplex cell arithmetic/.test(e.message)
+  );
+  // Fractional octave counts round up to whole layers (2.5 -> 3), the loop
+  // bound's behaviour spelled out -- the value must equal the 3-layer sum.
+  assert.equal(fbm(noise, 0.3, 0.4, 0.5, 2.5), fbm(noise, 0.3, 0.4, 0.5, 3));
+});
+
+// goldbergGrid threw a plain Error while every other validation in the
+// codebase throws RangeError, so a caller catching RangeError missed it.
+// One error type for rejected parameters across the library.
+test('goldbergGrid rejects a bad n with RangeError like every other parameter check', () => {
+  for (const bad of [0, -1, 2.5, NaN, Infinity, '3', null, undefined]) {
+    assert.throws(() => goldbergGrid(bad), RangeError, `goldbergGrid(${String(bad)}) should throw RangeError`);
+  }
+});
+
+// buildWorld's whole point is determinism from a seed string: the same seed
+// must reproduce the identical world (terrain, biome, jitter), and a
+// different seed must actually diverge. Characterize both so a future
+// refactor that injects Math.random() or reorders noise sampling fails here
+// instead of silently reshuffling every seeded world.
+test('buildWorld is deterministic per seed and diverges across seeds', () => {
+  const a = buildWorld('determinism-probe', 3);
+  const b = buildWorld('determinism-probe', 3);
+  const c = buildWorld('determinism-probe-2', 3);
+  assert.equal(b.tiles.length, a.tiles.length);
+  for (let i = 0; i < a.tiles.length; i++) {
+    assert.equal(b.tiles[i].elev, a.tiles[i].elev, `tile ${i}: elev differs across identical seeds`);
+    assert.equal(b.tiles[i].temp, a.tiles[i].temp, `tile ${i}: temp differs across identical seeds`);
+    assert.equal(b.tiles[i].moist, a.tiles[i].moist, `tile ${i}: moist differs across identical seeds`);
+    assert.equal(b.tiles[i].jit, a.tiles[i].jit, `tile ${i}: jitter differs across identical seeds`);
+    assert.equal(b.tiles[i].biome, a.tiles[i].biome, `tile ${i}: biome differs across identical seeds`);
+  }
+  assert.ok(
+    a.tiles.some((t, i) => t.elev !== c.tiles[i].elev || t.biome !== c.tiles[i].biome),
+    'different seeds produced an identical world'
+  );
+});
+
+// The board's one visual contract: hexagons are HEX_COLOR, pentagons are
+// PENT_COLOR, in exactly those (linear-space) values. mesh.js converts via
+// THREE.Color.setHex, which in three r160 interprets hex as sRGB and stores
+// linear -- a future three upgrade changing color management must not
+// silently shift the shipped palette.
+test('mesh paints hexagons HEX_COLOR and pentagons PENT_COLOR (linear)', () => {
+  const { geometry, faceTile, grid } = buildBoard(2);
+  const col = geometry.getAttribute('color');
+  // Linear values of the palette under three's sRGB->linear conversion.
+  // Colors are stored as Float32, so compare at float32 precision (~1e-7
+  // relative), not double precision.
+  const hex = [0.10461648408208657, 0.26225065751888765, 0.4910208498384856];
+  const pent = [0.8069522576650873, 0.174647403645279, 0.04518620437910499];
+  for (let f = 0; f < faceTile.length; f++) {
+    const want = grid.tiles[faceTile[f]].isPent ? pent : hex;
+    for (let k = 0; k < 3; k++) {
+      const i = f * 3 + k;
+      assert.ok(
+        Math.abs(col.getX(i) - want[0]) < 1e-6 &&
+        Math.abs(col.getY(i) - want[1]) < 1e-6 &&
+        Math.abs(col.getZ(i) - want[2]) < 1e-6,
+        `face ${f} vertex ${k}: color (${col.getX(i)}, ${col.getY(i)}, ${col.getZ(i)}) != ${want}`
+      );
+    }
+  }
 });
 
 // mulberry32 and Noise3D coerce their seed with `>>> 0`, which silently maps

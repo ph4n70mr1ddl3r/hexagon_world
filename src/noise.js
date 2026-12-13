@@ -50,6 +50,17 @@ export class Noise3D {
     const t = (i + j + k) * G3;
     const x0 = xin - (i - t), y0 = yin - (j - t), z0 = zin - (k - t);
 
+    // Finite inputs can still overflow here: xin+yin+zin -> Infinity makes
+    // the cell indices Infinity and the offsets NaN (Inf - Inf), and every
+    // kernel term then fails `t > 0`, silently returning 0. Reject the
+    // non-finite offsets so overflowed sums surface instead of masking as
+    // zero. (Huge-but-finite offsets, e.g. past 2^53 where no fractional
+    // precision remains, stay accepted: the value is quantized but finite
+    // and deterministic, and an exact lattice point legitimately reads 0.)
+    if (!Number.isFinite(x0) || !Number.isFinite(y0) || !Number.isFinite(z0)) {
+      throw new RangeError('Noise3D.noise: coordinates overflow the simplex cell arithmetic');
+    }
+
     let i1, j1, k1, i2, j2, k2;
     if (x0 >= y0) {
       if (y0 >= z0) { i1 = 1; j1 = 0; k1 = 0; i2 = 1; j2 = 1; k2 = 0; }
@@ -113,12 +124,16 @@ export function fbm(n, x, y, z, octaves = 4, lacunarity = 2.0, gain = 0.5) {
   // octave counts it overflows to Infinity, after which x*freq is
   // non-finite and noise() throws a confusing deep error. Reject up front
   // instead (checked in log2 space, so the check itself cannot overflow).
-  if (octaves > 1 && Math.abs(lacunarity) > 1 &&
-      (Math.ceil(octaves) - 1) * Math.log2(Math.abs(lacunarity)) > 1024) {
+  // Octave counts are whole layers: a fractional count rounds up (2.5 -> 3
+  // layers, as `o < octaves` always behaved) -- spelled out as `layers` so
+  // the semantics are explicit rather than an accident of the loop bound.
+  const layers = Math.ceil(octaves);
+  if (layers > 1 && Math.abs(lacunarity) > 1 &&
+      (layers - 1) * Math.log2(Math.abs(lacunarity)) >= 1024) {
     throw new RangeError('fbm: lacunarity and octaves overflow the sampling frequency');
   }
   let amp = 1, freq = 1, sum = 0, norm = 0;
-  for (let o = 0; o < octaves; o++) {
+  for (let o = 0; o < layers; o++) {
     sum += amp * n.noise(x * freq, y * freq, z * freq);
     norm += Math.abs(amp); // magnitudes: signed sum cancels for gain < 0
     // Rescale before amp can overflow on the next multiply: with |gain|
