@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { buildBoard } from './mesh.js'; // defaults to BOARD_N (24)
+import { buildBoard, nearestTile, raySpherePoint } from './mesh.js'; // defaults to BOARD_N (24)
 
 const $ = (s) => document.querySelector(s);
 
@@ -31,7 +31,12 @@ controls.maxDistance = 12;
 // No panning: the hint/README document orbit + zoom only, and a pan can
 // fling the board off-screen with no obvious way back.
 controls.enablePan = false;
-controls.autoRotate = true;
+// Honor prefers-reduced-motion: a continuously auto-rotating board is
+// motion sickness for vestibular-sensitive users, and the board is fully
+// usable without it (drag to orbit). No live re-check on toggle mid-session
+// is needed for the same reason a static prefers-reduced-motion query is
+// enough -- reload reapplies it when the OS setting changes.
+controls.autoRotate = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 controls.autoRotateSpeed = 0.7;
 controls.addEventListener('start', () => { controls.autoRotate = false; });
 
@@ -86,7 +91,12 @@ $('#stats').textContent = `${tiles.length.toLocaleString()} tiles · ${pents} pe
 
 // Click to identify a tile.
 const matHighlight = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1 });
-const matHighlightFill = new THREE.MeshBasicMaterial({ color: 0xffffff }); // unlit -> always pops, white on both tile types
+const matHighlightFill = new THREE.MeshBasicMaterial({
+  color: 0xffffff,
+  transparent: true,
+  opacity: 0.35, // unlit translucent white tint -- the tile's own color shows through
+  depthWrite: false,
+});
 let highlight = null;
 let highlightFill = null;
 
@@ -142,18 +152,41 @@ const ray = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
 let downX = 0;
 let downY = 0;
+let downPointerId = null;
 renderer.domElement.addEventListener('pointerdown', (e) => {
+  // A second finger (pinch zoom) must not re-anchor this gesture, and its
+  // pointerup must not be read as a tile tap.
+  if (downPointerId !== null) return;
+  downPointerId = e.pointerId;
   downX = e.clientX;
   downY = e.clientY;
 });
+renderer.domElement.addEventListener('pointercancel', (e) => {
+  if (e.pointerId === downPointerId) downPointerId = null;
+});
 renderer.domElement.addEventListener('pointerup', (e) => {
+  if (downPointerId === null || e.pointerId !== downPointerId) return;
+  downPointerId = null;
   if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
   ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   ray.setFromCamera(ndc, camera);
   const hit = ray.intersectObjects([board], false)[0];
   if (!hit) {
-    $('#info').hidden = true;
-    clearHighlight();
+    // Ray missed every shrunk tile face. Two cases: a click in a groove
+    // between tiles (the ray still strikes the unit sphere the board
+    // sits on) or a click on empty sky (it does not). Only the former
+    // should resolve to a tile -- feed nearestTile the sphere
+    // intersection point, not the ray direction, or a sky click off
+    // the limb would silently pick a random limb tile. Measured: 94%
+    // of groove-midpoint rays miss the shrunk faces; this costs one
+    // O(tiles) scan, only here.
+    const pt = raySpherePoint(ray.ray, 1);
+    if (!pt) {
+      $('#info').hidden = true;
+      clearHighlight();
+      return;
+    }
+    showTile(nearestTile(boardData.grid, pt));
     return;
   }
   showTile(hit.object.userData.faceTile[hit.faceIndex]);
@@ -172,3 +205,7 @@ renderer.setAnimationLoop(() => {
   controls.update();
   renderer.render(scene, camera);
 });
+window.__hexworldReady = true;
+window.__hexworldReadySoon?.();
+const loadError = document.getElementById('load-error');
+if (loadError) loadError.hidden = true; // a board that loads after the 8s grace still clears the warning

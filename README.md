@@ -18,7 +18,7 @@ python3 -m http.server 8080
 
 - Goldberg polyhedron **GP(24,0)**: 5,762 tiles = **5,750 hexagons + 12 pentagons**, flat, fixed size. The rendered board is pure tiles — no terrain (the parked generator below is library code only, not wired into the page).
 - Hexagons: `#5b8cba` · Pentagons: `#e8743c` (constants at the top of `src/mesh.js`; also the SVG favicon fill in `index.html`)
-- drag to orbit, scroll to zoom, click a tile to identify it
+- drag to orbit, scroll or pinch to zoom, click a tile to identify it (a click in a groove between tiles resolves to the nearest tile; a click on empty sky clears the selection). Auto-rotation is off when the OS requests reduced motion.
 
 Why 12 pentagons and not zero? Euler's formula `V − E + F = 2` forbids an all-hexagon tiling of the sphere and forces **exactly 12** pentagons, no matter the tile count. They sit at the 12 vertices of the construction icosahedron.
 

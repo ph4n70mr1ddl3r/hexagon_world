@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#000000" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='50,5 95,27 95,72 50,95 5,72 5,27' fill='%235b8cba'/></svg>" />
-  <title>hexworld — flat hex board</title>
+  <title>hexworld — flat Goldberg board</title>
   <style>
     :root {
       --panel: rgba(10, 14, 22, 0.72);
@@ -50,6 +50,21 @@
       border-radius: 10px; padding: 10px 14px; backdrop-filter: blur(8px);
       font-size: 11px; pointer-events: none;
     }
+    #load-error {
+      position: fixed; top: 14px; right: 14px;
+      background: var(--panel); border: 1px solid var(--line);
+      border-radius: 10px; padding: 10px 14px; backdrop-filter: blur(8px);
+      font-size: 12px; pointer-events: none; max-width: 320px; margin: 0;
+    }
+    #load-error[hidden] { display: none; }
+    /* Phone widths: #hint (left) and #info (right, up to 280px) would
+       overlap. Stack #info above #hint's row instead of beside it. */
+    @media (max-width: 560px) {
+      #ui { top: 10px; left: 10px; }
+      #load-error { top: 66px; right: 10px; max-width: calc(100vw - 20px); }
+      #hint { left: 10px; bottom: 10px; }
+      #info { right: 10px; bottom: 62px; max-width: calc(100vw - 20px); }
+    }
   </style>
   <script type="importmap">
     {
@@ -66,7 +81,20 @@
     <div id="stats"></div>
   </div>
   <div id="info" hidden></div>
-  <div id="hint">drag to orbit · scroll to zoom · click a tile</div>
+  <div id="hint">drag to orbit · scroll or pinch to zoom · click a tile</div>
+  <p id="load-error" hidden>Could not load the 3D board (the three.js CDN may be unreachable). Check your connection and reload.</p>
+  <script type="module">
+    // If the module graph fails (three.js CDN unreachable, blocked script),
+    // main.js never runs and the page is silently a black screen with the
+    // overlay panels. Surface that after a short grace: the board builds in
+    // well under a second once three.js arrives, so 3s only fires on a
+    // genuinely stalled load. main.js clears the timeout and hides this
+    // panel on success (including a late success past the grace).
+    const t = setTimeout(() => {
+      if (!window.__hexworldReady) document.getElementById('load-error').hidden = false;
+    }, 3000);
+    window.__hexworldReadySoon = () => clearTimeout(t);
+  </script>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

@@ -106,6 +106,10 @@ export function goldbergGrid(n) {
     neighborSets[c].add(a).add(b);
   }
 
+  // Note: `center` and each entry of `corners` are shared arrays -- the
+  // same centroid/vertex vectors are referenced by every adjacent tile.
+  // Treat them as read-only: mutating one tile's corner would corrupt its
+  // neighbors too.
   const tiles = verts.map((center, i) => {
     // Tangent frame at the tile center: u, v with u x v = center.
     const helper = Math.abs(center[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];

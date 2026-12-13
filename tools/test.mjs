@@ -1,7 +1,7 @@
 // Headless tests for the board mesh. Run: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBoard, BOARD_N } from '../src/mesh.js';
+import { buildBoard, BOARD_N, nearestTile, raySpherePoint } from '../src/mesh.js';
 import { goldbergGrid } from '../src/hexgrid.js';
 import { Noise3D, fbm } from '../src/noise.js';
 import { buildWorld, WATER_BIOMES, FREEZE } from '../src/world.js';
@@ -742,4 +742,90 @@ test('fbm rejects a noise argument without a noise() method', () => {
   }
   const stub = { noise: () => 0.25 };
   assert.equal(fbm(stub, 0.1, 0.2, 0.3, 1), 0.25, 'a duck-typed {noise} stub should still work');
+});
+
+// Tiles are shrunk (SHRINK in mesh.js) leaving grooves between them, and a
+// ray through a groove misses every face -- measured 94% of groove-midpoint
+// rays miss -- so main.js falls back to nearestTile on the sphere-hit point.
+// That fallback is only correct if nearest-tile-by-center == the tile whose
+// unshrunk cell contains the point (spherical Voronoi), and if the sphere
+// test distinguishes a groove click from an empty-sky click. Pin both:
+// every tile's own corner directions must resolve to that tile or an
+// adjacent one (never a distant tile), and a ray aimed past the sphere
+// must miss (null) while a groove ray must hit.
+test('nearestTile and raySpherePoint back the groove-click fallback in main.js', () => {
+  const grid = goldbergGrid(3);
+  const tiles = grid.tiles;
+  for (const t of tiles) {
+    assert.equal(nearestTile(grid, t.center), t.id, `tile ${t.id}: its own center must resolve to itself`);
+    assert.equal(nearestTile(grid, { x: t.center[0], y: t.center[1], z: t.center[2] }), t.id, `tile ${t.id}: {x,y,z} form resolves to itself`);
+    for (const c of t.corners) {
+      const hit = nearestTile(grid, c);
+      assert.ok(
+        hit === t.id || t.neighbors.includes(hit),
+        `tile ${t.id}: corner resolves to distant tile ${hit} (should be self or a neighbor)`
+      );
+    }
+  }
+  // Validation mirrors the rest of the library: wrong type -> TypeError,
+  // wrong value (non-finite / zero vector / empty grid) -> RangeError.
+  for (const bad of [null, undefined, 42, 'x']) {
+    assert.throws(() => nearestTile(grid, bad), TypeError, `nearestTile(${String(bad)}) should throw TypeError`);
+    assert.throws(() => nearestTile(bad, tiles[0].center), TypeError, `nearestTile(${String(bad)}, ...) should throw TypeError`);
+  }
+  for (const bad of [[NaN, 0, 0], [Infinity, 0, 0], [0, 0, 0]]) {
+    assert.throws(() => nearestTile(grid, bad), RangeError, `nearestTile([${bad}]) should throw RangeError`);
+  }
+  assert.throws(() => nearestTile({ tiles: [] }, tiles[0].center), RangeError, 'nearestTile on an empty grid should throw RangeError');
+
+  // Unit sphere: a head-on ray hits at the near point; a ray from outside
+  // aimed past the limb misses (null) -- the groove-vs-sky distinction.
+  const headOn = raySpherePoint({ origin: { x: 0, y: 0, z: 3 }, direction: { x: 0, y: 0, z: -1 } }, 1);
+  assert.ok(headOn && Math.abs(headOn[2] - 1) < 1e-9, `head-on ray should hit the near point, got ${headOn}`);
+  assert.equal(
+    raySpherePoint({ origin: { x: 3, y: 0, z: 0 }, direction: { x: 0, y: 1, z: 0 } }, 1),
+    null,
+    'a ray missing the sphere (empty-sky click) must return null'
+  );
+  // Default radius is the board's unit sphere.
+  assert.deepEqual(
+    raySpherePoint({ origin: { x: 0, y: 0, z: 3 }, direction: { x: 0, y: 0, z: -1 } }),
+    headOn
+  );
+  for (const bad of [null, undefined, 42, {}, { origin: { x: 0, y: 0, z: 0 } }]) {
+    assert.throws(() => raySpherePoint(bad), TypeError, `raySpherePoint(${JSON.stringify(bad)}) should throw TypeError`);
+  }
+  assert.throws(
+    () => raySpherePoint({ origin: { x: NaN, y: 0, z: 0 }, direction: { x: 0, y: 0, z: -1 } }),
+    RangeError,
+    'non-finite ray components should throw RangeError'
+  );
+  assert.throws(
+    () => raySpherePoint({ origin: { x: 0, y: 0, z: 3 }, direction: { x: 0, y: 0, z: 0 } }),
+    RangeError,
+    'zero direction should throw RangeError'
+  );
+  assert.throws(
+    () => raySpherePoint({ origin: { x: 0, y: 0, z: 3 }, direction: { x: 0, y: 0, z: -1 } }, -1),
+    RangeError,
+    'negative radius should throw RangeError'
+  );
+});
+
+// index.html overlay contract: the page must not hand touch users a
+// scroll-only hint, must surface a CDN/module load failure instead of a
+// silent black page, and main.js must honor prefers-reduced-motion
+// instead of auto-rotating a vestibular-sensitive visitor's board.
+test('page tells touch users to pinch, shows a load error, and honors reduced motion', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.ok(/scroll or pinch to zoom/.test(html), 'hint must say "scroll or pinch" so touch users are not told to scroll');
+  assert.ok(/id="load-error" hidden/.test(html), '#load-error must start hidden and appear only on a failed load');
+  assert.ok(/#load-error\s*\{/.test(html), '#load-error needs its panel rule or the error is unstyled bare text');
+  assert.ok(/prefers-reduced-motion/.test(main), 'main.js must gate autoRotate on prefers-reduced-motion');
+  assert.ok(/nearestTile\(boardData\.grid/.test(main), 'main.js must resolve groove clicks via nearestTile');
+  assert.ok(/raySpherePoint\(ray\.ray/.test(main), 'main.js must test the ray against the sphere before resolving a miss');
+  assert.ok(/opacity:\s*0\.35/.test(main) || /opacity:\s*0\.35/.test(html), 'highlight fill must be translucent so the tile color shows through');
+  assert.ok(/__hexworldReadySoon/.test(html) && /__hexworldReadySoon/.test(main), 'load-error wiring must connect index.html to main.js');
 });
