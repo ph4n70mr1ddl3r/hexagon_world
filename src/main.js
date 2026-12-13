@@ -16,7 +16,7 @@ try {
 }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
-renderer.setClearColor(0x04060c);
+renderer.setClearColor(0x000000);
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -86,7 +86,7 @@ $('#stats').textContent = `${tiles.length.toLocaleString()} tiles · ${pents} pe
 
 // Click to identify a tile.
 const matHighlight = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1 });
-const matHighlightFill = new THREE.MeshBasicMaterial({ color: 0xffffff }); // unlit -> always pops
+const matHighlightFill = new THREE.MeshBasicMaterial({ color: 0xffffff }); // unlit -> always pops, white on both tile types
 let highlight = null;
 let highlightFill = null;
 

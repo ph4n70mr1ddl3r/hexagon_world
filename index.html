@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#04060c" />
+  <meta name="theme-color" content="#000000" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='50,5 95,27 95,72 50,95 5,72 5,27' fill='%235b8cba'/></svg>" />
   <title>hexworld — flat hex board</title>
   <style>
@@ -17,10 +17,10 @@
     * { box-sizing: border-box; }
     html, body {
       margin: 0; height: 100%; overflow: hidden;
-      background: #04060c; color: var(--text);
+      background: #000000; color: var(--text);
       font: 13px/1.45 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
     }
-    canvas { display: block; touch-action: none; }
+    canvas { display: block; }
     #ui {
       position: fixed; top: 14px; left: 14px;
       background: var(--panel); border: 1px solid var(--line);
@@ -36,7 +36,7 @@
       max-width: 280px;
       pointer-events: none;
     }
-    #hint { position: fixed; bottom: 14px; left: 14px; opacity: 0.45; font-size: 11px; }
+    #hint { position: fixed; bottom: 14px; left: 14px; opacity: 0.45; font-size: 11px; pointer-events: none; }
   </style>
   <script type="importmap">
     {

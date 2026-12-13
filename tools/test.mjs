@@ -613,6 +613,46 @@ test('fbm rejects absurd-but-finite octave counts instead of burning seconds', (
 // data:-URI favicon -- the board silently shipped without its icon. Data-URI
 // images must stay allowed (favicon only); scripts/styles stay locked to
 // 'self' + the pinned CDN, which is the point of the policy.
+// Every overlay is pointer-events:none -- a drag starting on top of one
+// must still reach the canvas (the bug #hint had: fixed-position text
+// defaulted to auto and swallowed drag/tap starts along the bottom edge,
+// so orbiting from the hint corner did nothing). Canvas touch-action
+// stays unset here: OrbitControls itself sets touchAction='none' on the
+// canvas at construction, so a CSS rule would only duplicate it.
+test('overlay panels in index.html are pointer-events:none so drags reach the canvas', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  for (const sel of ['#ui', '#info', '#hint']) {
+    const rule = html.match(new RegExp(`${sel.replace('#', '\\#')}\\s*\\{[^}]*\\}`))?.[0] ?? '';
+    assert.ok(rule, `index.html is missing the ${sel} rule`);
+    assert.ok(/pointer-events:\s*none/.test(rule), `${sel} must be pointer-events:none or drags starting on it never reach the canvas: ${rule}`);
+  }
+  assert.ok(!/canvas\s*\{[^}]*touch-action/.test(html), 'canvas touch-action duplicates OrbitControls -- keep it out of the CSS');
+});
+
+// main.js paints the clear color as plain JS; it must be black so the page
+// background (index.html body, #000000), the clear color, and the theme
+// color all agree -- no navy-on-black seam between page edge and canvas.
+test('clear color in main.js matches the page background in index.html', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(main.includes('setClearColor(0x000000)'), 'main.js setClearColor must be 0x000000');
+  assert.ok(html.includes('background: #000000'), 'index.html body background must be #000000');
+  assert.ok(html.includes('content="#000000"'), 'index.html theme-color must be #000000');
+  assert.ok(!/#04060c/.test(html) && !/0x04060c/.test(main), 'stale navy 0x04060c left behind -- page/canvas seam would reappear');
+});
+
+// The favicon SVG hardcodes HEX_COLOR; keep the two in sync so a palette
+// change in mesh.js doesn't leave the tab icon the old blue.
+test('favicon fill in index.html matches HEX_COLOR in mesh.js', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+  const { HEX_COLOR } = await import('../src/mesh.js');
+  const want = '#' + HEX_COLOR.toString(16).padStart(6, '0');
+  assert.ok(html.includes(`fill='%23${want.slice(1)}'`), `index.html favicon fill must be ${want} (mesh.js HEX_COLOR): ${html.match(/<link rel="icon"[^>]*>/)?.[0]}`);
+});
+
 test('CSP in index.html allows the data-URI favicon without loosening script/style sources', async () => {
   const { readFile } = await import('node:fs/promises');
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
