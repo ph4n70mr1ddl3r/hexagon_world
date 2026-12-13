@@ -1,5 +1,5 @@
 // Headless sanity checks for the hex grid + world generator. Run: npm run validate
-import { goldbergGrid } from '../src/hexgrid.js';
+import { goldbergGrid, BOARD_N } from '../src/hexgrid.js';
 import { buildWorld, BIOME, WATER_BIOMES } from '../src/world.js';
 
 let failures = 0;
@@ -10,9 +10,9 @@ const check = (ok, msg) => {
   }
 };
 
-// n=1..6 checks the math across sizes; n=24 is what the app actually ships
-// (main.js N=24) -- validate the production board too.
-const SIZES = [1, 2, 3, 4, 5, 6, 24];
+// n=1..6 checks the math across sizes; BOARD_N is what the app actually
+// ships (mesh.js) -- validate the production board too.
+const SIZES = [1, 2, 3, 4, 5, 6, BOARD_N];
 for (const n of SIZES) {
   const g = goldbergGrid(n);
   const tiles = g.tiles;

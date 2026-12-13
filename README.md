@@ -12,7 +12,7 @@ python3 -m http.server 8080
 # open http://localhost:8080
 ```
 
-(three.js loads from a CDN via import map; the `npm i three` copy in `node_modules/` is only for the headless tests, not the page.)
+(three.js loads from a CDN via import map; the `npm i three` copy in `node_modules/` is only for the headless tests, not the page. Node >= 18 is required — the tests use the built-in `node:test` runner. Run `npm install` once for a local copy; a Content-Security-Policy in `index.html` restricts external loads to the jsdelivr CDN.)
 
 ## The board
 
@@ -26,8 +26,8 @@ Why 12 pentagons and not zero? Euler's formula `V − E + F = 2` forbids an all-
 
 | file | job |
 |---|---|
-| `src/hexgrid.js` | the tiling: icosahedron → subdivide → dual → tiles + adjacency |
-| `src/mesh.js` | two-color flat board geometry |
+| `src/hexgrid.js` | the tiling: icosahedron → subdivide → dual → tiles + adjacency; owns `BOARD_N` (24, the shipped size) |
+| `src/mesh.js` | two-color flat board geometry; re-exports `BOARD_N` |
 | `src/main.js` | scene, orbit controls, click picking |
 | `src/world.js` `src/noise.js` `src/rng.js` | parked terrain/biome generator from earlier iterations (not rendered, still exercised by `npm run validate`) — likely useful when the game needs rules |
 
@@ -37,4 +37,4 @@ Why 12 pentagons and not zero? Euler's formula `V − E + F = 2` forbids an all-
 npm run validate
 ```
 
-Checks tile counts, 12-pentagon invariant, adjacency symmetry, corner winding and `V − E + F = 2` for n = 1..6 and the shipped n = 24 board — plus a parked-world smoke check. `npm test` runs the unit tests in `tools/test.mjs`.
+Checks tile counts, 12-pentagon invariant, adjacency symmetry, corner winding and `V − E + F = 2` for n = 1..6 and the shipped `BOARD_N` board — plus a parked-world smoke check. `npm test` runs the unit tests in `tools/test.mjs`.

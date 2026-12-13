@@ -2,9 +2,12 @@
   "name": "hexagon-world",
   "version": "0.0.0",
   "private": true,
-  "description": "Flat GP(24,0) Goldberg board: 5,750 hexagons + 12 pentagons on a sphere, rendered with three.js.",
+  "description": "Flat GP(24,0) Goldberg board (5,762 tiles: 5,750 hexagons + 12 pentagons on a sphere), rendered with three.js.",
   "type": "module",
   "license": "UNLICENSED",
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
     "start": "python3 -m http.server 8080",
     "test": "node --test tools/test.mjs",

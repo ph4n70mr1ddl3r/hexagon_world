@@ -1,16 +1,17 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { buildBoard } from './mesh.js';
+import { buildBoard } from './mesh.js'; // defaults to BOARD_N (24)
 
 const $ = (s) => document.querySelector(s);
-
-const N = 24; // GP(24,0) -> 5,762 tiles
 
 let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ antialias: true });
 } catch {
-  document.body.innerHTML = '<p style="padding:2em;font-family:monospace">WebGL is not available in this browser.</p>';
+  const p = document.createElement('p');
+  p.style.cssText = 'padding:2em;font-family:monospace';
+  p.textContent = 'WebGL is not available in this browser.';
+  document.body.replaceChildren(p);
   throw new Error('WebGL unavailable');
 }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -71,7 +72,7 @@ scene.add(
 
 // The board: one mesh, hexagons + pentagons, flat.
 const matTiles = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
-const boardData = buildBoard(N);
+const boardData = buildBoard();
 const board = new THREE.Mesh(boardData.geometry, matTiles);
 board.userData.faceTile = boardData.faceTile;
 scene.add(board);
@@ -102,8 +103,12 @@ function clearHighlight() {
 function showTile(id) {
   const t = tiles[id];
   const meta = boardData.tileMeta[id];
-  $('#info').hidden = false;
-  $('#info').innerHTML = `<b>tile #${id}</b> — ${t.isPent ? '★ pentagon' : 'hexagon'}`;
+  const info = $('#info');
+  info.hidden = false;
+  info.textContent = '';
+  const head = document.createElement('b');
+  head.textContent = `tile #${id}`;
+  info.append(head, document.createTextNode(` — ${t.isPent ? '★ pentagon' : 'hexagon'}`));
 
   clearHighlight();
   const r = meta.topR * 1.01;

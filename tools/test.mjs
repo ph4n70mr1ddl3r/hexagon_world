@@ -1,7 +1,7 @@
 // Headless tests for the board mesh. Run: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildBoard, HEX_COLOR, PENT_COLOR } from '../src/mesh.js';
+import { buildBoard, HEX_COLOR, PENT_COLOR, BOARD_N } from '../src/mesh.js';
 import { goldbergGrid } from '../src/hexgrid.js';
 import { Noise3D, fbm } from '../src/noise.js';
 import { buildWorld, WATER_BIOMES, FREEZE } from '../src/world.js';
@@ -64,11 +64,12 @@ test('hexagons get 20 triangles, pentagons 16', () => {
   }
 });
 
-// The app ships GP(24,0) (main.js N=24) -- the shipped size must be verified,
-// not just the small test grids. A rounding collision in the vertex dedup or a
-// bad index would only show up at scale.
+// The app ships GP(24,0) (mesh.js BOARD_N) -- the shipped size must be
+// verified, not just the small test grids. A rounding collision in the
+// vertex dedup or a bad index would only show up at scale.
 test('production board GP(24,0) has 5,762 tiles: 5,750 hexagons + 12 pentagons', () => {
-  const { grid, geometry, faceTile, tileMeta } = buildBoard(24);
+  assert.equal(BOARD_N, 24);
+  const { grid, geometry, faceTile, tileMeta } = buildBoard();
   assert.equal(grid.tiles.length, 5762);
   assert.equal(grid.tiles.filter((t) => t.isPent).length, 12);
   assert.equal(tileMeta.length, 5762);
@@ -83,7 +84,7 @@ test('production board GP(24,0) has 5,762 tiles: 5,750 hexagons + 12 pentagons',
 });
 
 test('production board is a closed, outward-oriented shell', () => {
-  const { geometry, grid } = buildBoard(24);
+  const { geometry, grid } = buildBoard();
   const pos = geometry.getAttribute('position');
   const triangleCount = pos.count / 3;
 
@@ -408,15 +409,17 @@ test('noise and fbm reject finite coordinates whose cell arithmetic overflows', 
 
 // goldbergGrid threw a plain Error while every other validation in the
 // codebase throws RangeError, so a caller catching RangeError missed it.
-// One error type for rejected parameters across the library.
+// One error type for rejected parameters across the library. Oversized n is
+// bounded too: n=1000 would OOM-kill the process (uncatchably), so it must
+// fail fast with a catchable RangeError like any other bad parameter.
 test('goldbergGrid rejects a bad n with RangeError like every other parameter check', () => {
-  for (const bad of [0, -1, 2.5, NaN, Infinity, '3', null, undefined]) {
+  for (const bad of [0, -1, 2.5, NaN, Infinity, '3', null, undefined, 257, 1000, 1e6]) {
     assert.throws(() => goldbergGrid(bad), RangeError, `goldbergGrid(${String(bad)}) should throw RangeError`);
   }
 });
 
 // buildWorld's whole point is determinism from a seed string: the same seed
-// must reproduce the identical world (terrain, biome, jitter), and a
+// must reproduce the identical world (terrain, biome), and a
 // different seed must actually diverge. Characterize both so a future
 // refactor that injects Math.random() or reorders noise sampling fails here
 // instead of silently reshuffling every seeded world.
@@ -429,7 +432,6 @@ test('buildWorld is deterministic per seed and diverges across seeds', () => {
     assert.equal(b.tiles[i].elev, a.tiles[i].elev, `tile ${i}: elev differs across identical seeds`);
     assert.equal(b.tiles[i].temp, a.tiles[i].temp, `tile ${i}: temp differs across identical seeds`);
     assert.equal(b.tiles[i].moist, a.tiles[i].moist, `tile ${i}: moist differs across identical seeds`);
-    assert.equal(b.tiles[i].jit, a.tiles[i].jit, `tile ${i}: jitter differs across identical seeds`);
     assert.equal(b.tiles[i].biome, a.tiles[i].biome, `tile ${i}: biome differs across identical seeds`);
   }
   assert.ok(

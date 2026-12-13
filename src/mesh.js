@@ -2,7 +2,9 @@
 // Every hexagon is one color, every pentagon another. That's it.
 
 import * as THREE from 'three';
-import { goldbergGrid } from './hexgrid.js';
+import { goldbergGrid, BOARD_N } from './hexgrid.js';
+
+export { BOARD_N };
 
 const SHRINK = 0.07; // corner pull-in toward tile center -> grooves between tiles
 const TOP_R = 1; // flat board: uniform height
@@ -35,10 +37,8 @@ function boardGeometry(tiles) {
     const rgb = [c.r, c.g, c.b];
 
     const push = (a, b, d) => {
-      for (const p of [a, b, d]) {
-        pos.push(p[0], p[1], p[2]);
-        col.push(rgb[0], rgb[1], rgb[2]);
-      }
+      for (const p of [a, b, d]) pos.push(p[0], p[1], p[2]);
+      for (let v = 0; v < 3; v++) col.push(rgb[0], rgb[1], rgb[2]);
       faceTile.push(tile.id);
     };
 
@@ -62,7 +62,7 @@ function boardGeometry(tiles) {
   return { geometry: geo, faceTile: Uint32Array.from(faceTile), tileMeta };
 }
 
-export function buildBoard(n) {
+export function buildBoard(n = BOARD_N) {
   const grid = goldbergGrid(n);
   const { geometry, faceTile, tileMeta } = boardGeometry(grid.tiles);
   return { grid, geometry, faceTile, tileMeta };

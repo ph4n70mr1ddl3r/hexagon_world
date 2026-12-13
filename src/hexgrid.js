@@ -33,8 +33,13 @@ const ICO_FACES = [
   [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1],
 ];
 
+export const BOARD_N = 24; // the shipped board size: GP(24,0) -> 5,762 tiles
+
 export function goldbergGrid(n) {
-  if (!Number.isInteger(n) || n < 1) throw new RangeError('goldbergGrid: n must be an integer >= 1');
+  // Bound n so absurd sizes fail fast with a catchable error instead of
+  // exhausting the heap (~1.7 KB of JS objects per tile: n=512 already needs
+  // ~3.3 GB and n=1000 OOM-kills the process outright, uncatchably).
+  if (!Number.isInteger(n) || n < 1 || n > 256) throw new RangeError('goldbergGrid: n must be an integer between 1 and 256');
 
   // Deduplicated vertex pool (keyed by rounded unit-vector coords).
   const verts = [];
@@ -123,5 +128,5 @@ export function goldbergGrid(n) {
     };
   });
 
-  return { n, tiles, triangles: tris, verts };
+  return { n, tiles };
 }

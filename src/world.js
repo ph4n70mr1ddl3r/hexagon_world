@@ -4,7 +4,7 @@
 
 import { goldbergGrid } from './hexgrid.js';
 import { Noise3D, fbm } from './noise.js';
-import { hashSeed, mulberry32 } from './rng.js';
+import { hashSeed } from './rng.js';
 
 // 'ice' is deliberately absent: it is the land biome, frozen ocean is
 // 'seaIce' -- that way WATER_BIOMES membership and tile.land always agree.
@@ -21,9 +21,9 @@ export const BIOME = {
   savanna:   { name: 'Savanna',    color: 0xafa558 },
   shrub:     { name: 'Shrubland',  color: 0x8f9e62 },
   grass:     { name: 'Grassland',  color: 0x6fae4e },
-  forest:    { name: 'Forest',     color: 0x3f7d3a, trees: true },
-  jungle:    { name: 'Jungle',     color: 0x257a4e, trees: true },
-  taiga:     { name: 'Taiga',      color: 0x4d7f68, trees: true },
+  forest:    { name: 'Forest',     color: 0x3f7d3a },
+  jungle:    { name: 'Jungle',     color: 0x257a4e },
+  taiga:     { name: 'Taiga',      color: 0x4d7f68 },
   tundra:    { name: 'Tundra',     color: 0x9aa79b },
   rock:      { name: 'Mountain',   color: 0x8d9298 },
   snow:      { name: 'Snowcap',    color: 0xe9edf2 },
@@ -69,7 +69,6 @@ export function buildWorld(seedStr, n = 5, seaLevel = 0) {
   const detN = new Noise3D(seed ^ 0x9e3779b9);
   const moistN = new Noise3D(seed ^ 0x85ebca6b);
   const warpN = new Noise3D(seed ^ 0xc2b2ae35);
-  const rand = mulberry32(seed ^ 0x27d4eb2f);
   const sea = seaLevel;
 
   for (const tile of grid.tiles) {
@@ -100,7 +99,6 @@ export function buildWorld(seedStr, n = 5, seaLevel = 0) {
     tile.temp = temp;
     tile.land = e > sea;
     tile.biome = classify(e, sea, landH, temp, moist);
-    tile.jit = (rand() - 0.5) * 0.07; // per-tile color jitter
   }
 
   return { grid, tiles: grid.tiles, sea, n, seed };
