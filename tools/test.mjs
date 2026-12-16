@@ -822,8 +822,11 @@ test('page tells touch users to pinch, shows a load error, and honors reduced mo
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
   const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.ok(/scroll or pinch to zoom/.test(html), 'hint must say "scroll or pinch" so touch users are not told to scroll');
-  assert.ok(/id="load-error" hidden/.test(html), '#load-error must start hidden and appear only on a failed load');
-  assert.ok(/#load-error\s*\{/.test(html), '#load-error needs its panel rule or the error is unstyled bare text');
+  assert.ok(/id="load-error"[^>]*hidden/.test(html), '#load-error must start hidden and appear only on a failed load');
+  assert.ok(/\.load-error\s*\{/.test(html), 'load-error panel rule must style the error state');
+  assert.ok(/<noscript>/.test(html), 'index.html must explain the JS requirement when scripting is disabled');
+  assert.ok(/name="description"/.test(html), 'index.html should include a meta description');
+  assert.ok(/name="color-scheme"\s+content="dark"/.test(html), 'index.html should declare a dark color scheme');
   assert.ok(/prefers-reduced-motion/.test(main), 'main.js must gate autoRotate on prefers-reduced-motion');
   assert.ok(/nearestTile\(boardData\.grid/.test(main), 'main.js must resolve groove clicks via nearestTile');
   assert.ok(/raySpherePoint\(ray\.ray/.test(main), 'main.js must test the ray against the sphere before resolving a miss');
@@ -909,7 +912,9 @@ test('pointer picking maps coordinates from the canvas rect and showTile guards 
   assert.ok(/getBoundingClientRect\(\)/.test(main), 'main.js must compute NDC from the canvas bounding rect');
   assert.ok(/e\.clientX - rect\.left/.test(main), 'main.js must offset pointer X by rect.left');
   assert.ok(/e\.clientY - rect\.top/.test(main), 'main.js must offset pointer Y by rect.top');
-  assert.ok(/if \(!t \|\| !meta\) \{/.test(main), 'showTile must guard missing tile/meta before rendering highlight');
+  assert.ok(/!Array\.isArray\(meta\.corners\)/.test(main), 'showTile must guard malformed tile metadata');
+  assert.ok(/meta\.corners\.length < 3/.test(main), 'showTile must reject degenerate corner lists');
+  assert.ok(/!Number\.isFinite\(meta\.topR\)/.test(main), 'showTile must reject non-finite top radius metadata');
 });
 
 test('nearestTile accepts a tile-like object with a center array', () => {

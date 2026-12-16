@@ -4,6 +4,8 @@
   <meta charset="utf-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Interactive flat Goldberg sphere board with 5,762 tiles (5,750 hexagons and 12 pentagons)." />
+  <meta name="color-scheme" content="dark" />
   <meta name="theme-color" content="#000000" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><polygon points='50,5 95,27 95,72 50,95 5,72 5,27' fill='%235b8cba'/></svg>" />
   <title>hexworld — flat Goldberg board</title>
@@ -50,7 +52,7 @@
       border-radius: 10px; padding: 10px 14px; backdrop-filter: blur(8px);
       font-size: 11px; pointer-events: none;
     }
-    #load-error {
+    .load-error {
       position: fixed; top: 14px; right: 14px;
       background: var(--panel); border: 1px solid var(--line);
       border-radius: 10px; padding: 10px 14px; backdrop-filter: blur(8px);
@@ -61,7 +63,7 @@
        overlap. Stack #info above #hint's row instead of beside it. */
     @media (max-width: 560px) {
       #ui { top: 10px; left: 10px; }
-      #load-error { top: 66px; right: 10px; max-width: calc(100vw - 20px); }
+      .load-error { top: 66px; right: 10px; max-width: calc(100vw - 20px); }
       #hint { left: 10px; bottom: 10px; }
       #info { right: 10px; bottom: 62px; max-width: calc(100vw - 20px); }
     }
@@ -82,7 +84,8 @@
   </div>
   <div id="info" hidden></div>
   <div id="hint">drag to orbit · scroll or pinch to zoom · click a tile</div>
-  <p id="load-error" hidden>Could not load the 3D board (the three.js CDN may be unreachable). Check your connection and reload.</p>
+  <noscript><p id="noscript-error" class="load-error">This page needs JavaScript to render the 3D board.</p></noscript>
+  <p id="load-error" class="load-error" hidden role="status" aria-live="polite">Could not load the 3D board (the three.js CDN may be unreachable). Check your connection and reload.</p>
   <script type="module">
     // If the module graph fails (three.js CDN unreachable, blocked script),
     // main.js never runs and the page is silently a black screen with the

@@ -118,7 +118,7 @@ function showTile(id) {
   const t = tiles[id];
   const meta = boardData.tileMeta[id];
   const info = $('#info');
-  if (!t || !meta) {
+  if (!t || !meta || !Array.isArray(meta.corners) || meta.corners.length < 3 || !Number.isFinite(meta.topR)) {
     info.hidden = true;
     clearHighlight();
     return;
