@@ -12,6 +12,9 @@ function normalize(v) {
   // dividing by 1 would silently return a non-unit "unit" vector and
   // poison every winding/angle computation downstream.
   const l = Math.hypot(v[0], v[1], v[2]);
+  if (!(l > 0) || !Number.isFinite(l)) {
+    throw new RangeError('normalize: input must be a finite non-zero 3-vector');
+  }
   return [v[0] / l, v[1] / l, v[2] / l];
 }
 

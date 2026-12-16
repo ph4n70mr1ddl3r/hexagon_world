@@ -30,13 +30,21 @@ for (const n of SIZES) {
     check(new Set(t.neighbors).size === t.neighbors.length, `tile ${t.id}: duplicate neighbors`);
     edgeCount += t.neighbors.length;
 
+    const centerLen = Math.hypot(t.center[0], t.center[1], t.center[2]);
+    check(Math.abs(centerLen - 1) < 1e-9, `tile ${t.id}: center is not unit length (${centerLen})`);
+
     for (const u of t.neighbors) {
       check(tiles[u].neighbors.includes(t.id), `edge ${t.id}-${u} not symmetric`);
     }
 
     // Corner winding: Newell normal must point outward (away from origin).
-    let nx = 0, ny = 0, nz = 0;
     const cs = t.corners;
+    for (let i = 0; i < cs.length; i++) {
+      const c = cs[i];
+      const cLen = Math.hypot(c[0], c[1], c[2]);
+      check(Math.abs(cLen - 1) < 1e-9, `tile ${t.id}: corner ${i} is not unit length (${cLen})`);
+    }
+    let nx = 0, ny = 0, nz = 0;
     for (let i = 0; i < cs.length; i++) {
       const a = cs[i];
       const b = cs[(i + 1) % cs.length];

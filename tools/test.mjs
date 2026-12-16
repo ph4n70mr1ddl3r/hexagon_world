@@ -547,11 +547,18 @@ test('goldbergGrid corners wind CCW/outward and the grid builds deterministicall
       assert.deepEqual(tb.neighbors, ta.neighbors, `n=${n} tile ${i}: neighbors differ across builds`);
       assert.equal(tb.isPent, ta.isPent, `n=${n} tile ${i}: isPent differs across builds`);
 
+      const centerLen = Math.hypot(ta.center[0], ta.center[1], ta.center[2]);
+      assert.ok(Math.abs(centerLen - 1) < 1e-9, `n=${n} tile ${i}: center is not unit length (${centerLen})`);
+
       let nx = 0, ny = 0, nz = 0;
       const cs = ta.corners;
       for (let k = 0; k < cs.length; k++) {
         const p = cs[k];
         const q = cs[(k + 1) % cs.length];
+        const pLen = Math.hypot(p[0], p[1], p[2]);
+        const qLen = Math.hypot(q[0], q[1], q[2]);
+        assert.ok(Math.abs(pLen - 1) < 1e-9, `n=${n} tile ${i} corner ${k}: not unit length (${pLen})`);
+        assert.ok(Math.abs(qLen - 1) < 1e-9, `n=${n} tile ${i} corner ${(k + 1) % cs.length}: not unit length (${qLen})`);
         nx += p[1] * q[2] - p[2] * q[1];
         ny += p[2] * q[0] - p[0] * q[2];
         nz += p[0] * q[1] - p[1] * q[0];
