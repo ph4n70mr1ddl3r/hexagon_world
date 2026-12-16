@@ -115,8 +115,8 @@ function clearHighlight() {
 }
 
 function showTile(id) {
-  const t = tiles[id];
-  const meta = boardData.tileMeta[id];
+  const t = Number.isInteger(id) && id >= 0 ? tiles[id] : undefined;
+  const meta = t ? boardData.tileMeta[id] : undefined;
   const info = $('#info');
   if (!t || !meta || !Array.isArray(meta.corners) || meta.corners.length < 3 || !Number.isFinite(meta.topR)) {
     info.hidden = true;
@@ -198,7 +198,7 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     return;
   }
   const faceIndex = hit.faceIndex;
-  const tileId = faceIndex == null ? undefined : hit.object.userData.faceTile?.[faceIndex];
+  const tileId = (faceIndex == null || faceIndex < 0) ? undefined : hit.object.userData.faceTile?.[faceIndex];
   if (tileId == null) {
     $('#info').hidden = true;
     clearHighlight();

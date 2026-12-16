@@ -899,8 +899,8 @@ test('pointer picking ignores hits with no usable tile mapping', async () => {
   const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.ok(/const faceIndex = hit\.faceIndex/.test(main), 'main.js must read faceIndex from the raycast hit');
   assert.ok(
-    /const tileId = faceIndex == null \? undefined : hit\.object\.userData\.faceTile\?\.?\[faceIndex\]/.test(main),
-    'main.js must resolve tileId defensively from faceIndex/faceTile'
+    /const tileId = \(faceIndex == null \|\| faceIndex < 0\) \? undefined : hit\.object\.userData\.faceTile\?\.?\[faceIndex\]/.test(main),
+    'main.js must resolve tileId defensively from faceIndex/faceTile (including negative faceIndex)'
   );
   assert.ok(/if \(tileId == null\) \{/.test(main), 'main.js must guard missing tile mappings');
   assert.ok(/showTile\(tileId\);/.test(main), 'main.js must pass the resolved tileId to showTile');
@@ -912,6 +912,7 @@ test('pointer picking maps coordinates from the canvas rect and showTile guards 
   assert.ok(/getBoundingClientRect\(\)/.test(main), 'main.js must compute NDC from the canvas bounding rect');
   assert.ok(/e\.clientX - rect\.left/.test(main), 'main.js must offset pointer X by rect.left');
   assert.ok(/e\.clientY - rect\.top/.test(main), 'main.js must offset pointer Y by rect.top');
+  assert.ok(/Number\.isInteger\(id\) && id >= 0/.test(main), 'showTile must reject non-integer or negative tile ids');
   assert.ok(/!Array\.isArray\(meta\.corners\)/.test(main), 'showTile must guard malformed tile metadata');
   assert.ok(/meta\.corners\.length < 3/.test(main), 'showTile must reject degenerate corner lists');
   assert.ok(/!Number\.isFinite\(meta\.topR\)/.test(main), 'showTile must reject non-finite top radius metadata');
