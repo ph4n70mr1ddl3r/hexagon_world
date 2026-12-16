@@ -887,3 +887,18 @@ test('pointer picking guards pinch with a single anchored pointer', async () => 
     'main.js must ignore pointerup from any pointer that did not anchor the gesture'
   );
 });
+
+// A raycast hit can carry an unusable face index (null/undefined) or a face
+// index with no faceTile mapping; in that case the picker must clear the
+// selection instead of calling showTile(undefined) and throwing.
+test('pointer picking ignores hits with no usable tile mapping', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.ok(/const faceIndex = hit\.faceIndex/.test(main), 'main.js must read faceIndex from the raycast hit');
+  assert.ok(
+    /const tileId = faceIndex == null \? undefined : hit\.object\.userData\.faceTile\?\.?\[faceIndex\]/.test(main),
+    'main.js must resolve tileId defensively from faceIndex/faceTile'
+  );
+  assert.ok(/if \(tileId == null\) \{/.test(main), 'main.js must guard missing tile mappings');
+  assert.ok(/showTile\(tileId\);/.test(main), 'main.js must pass the resolved tileId to showTile');
+});

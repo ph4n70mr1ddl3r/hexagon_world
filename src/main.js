@@ -190,7 +190,14 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     showTile(nearestTile(boardData.grid, pt));
     return;
   }
-  showTile(hit.object.userData.faceTile[hit.faceIndex]);
+  const faceIndex = hit.faceIndex;
+  const tileId = faceIndex == null ? undefined : hit.object.userData.faceTile?.[faceIndex];
+  if (tileId == null) {
+    $('#info').hidden = true;
+    clearHighlight();
+    return;
+  }
+  showTile(tileId);
 });
 
 addEventListener('resize', () => {
