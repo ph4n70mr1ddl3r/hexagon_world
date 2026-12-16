@@ -84,6 +84,9 @@ export function nearestTile(grid, dir) {
   } else {
     throw new TypeError('nearestTile: direction must be a [x, y, z] array or {x, y, z} object');
   }
+  if (dx === undefined && dy === undefined && dz === undefined && Array.isArray(dir.center)) {
+    [dx, dy, dz] = dir.center;
+  }
   if (!Number.isFinite(dx) || !Number.isFinite(dy) || !Number.isFinite(dz)) {
     throw new RangeError('nearestTile: direction components must be finite');
   }

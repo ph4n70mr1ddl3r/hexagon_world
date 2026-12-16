@@ -118,6 +118,11 @@ function showTile(id) {
   const t = tiles[id];
   const meta = boardData.tileMeta[id];
   const info = $('#info');
+  if (!t || !meta) {
+    info.hidden = true;
+    clearHighlight();
+    return;
+  }
   info.hidden = false;
   info.textContent = '';
   const head = document.createElement('b');
@@ -169,7 +174,9 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (downPointerId === null || e.pointerId !== downPointerId) return;
   downPointerId = null;
   if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
-  ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  const rect = renderer.domElement.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return;
+  ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
   const hit = ray.intersectObjects([board], false)[0];
   if (!hit) {

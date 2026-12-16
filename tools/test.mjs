@@ -902,3 +902,18 @@ test('pointer picking ignores hits with no usable tile mapping', async () => {
   assert.ok(/if \(tileId == null\) \{/.test(main), 'main.js must guard missing tile mappings');
   assert.ok(/showTile\(tileId\);/.test(main), 'main.js must pass the resolved tileId to showTile');
 });
+
+test('pointer picking maps coordinates from the canvas rect and showTile guards missing data', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.ok(/getBoundingClientRect\(\)/.test(main), 'main.js must compute NDC from the canvas bounding rect');
+  assert.ok(/e\.clientX - rect\.left/.test(main), 'main.js must offset pointer X by rect.left');
+  assert.ok(/e\.clientY - rect\.top/.test(main), 'main.js must offset pointer Y by rect.top');
+  assert.ok(/if \(!t \|\| !meta\) \{/.test(main), 'showTile must guard missing tile/meta before rendering highlight');
+});
+
+test('nearestTile accepts a tile-like object with a center array', () => {
+  const grid = goldbergGrid(2);
+  const tile = grid.tiles[7];
+  assert.equal(nearestTile(grid, { center: tile.center }), tile.id);
+});
