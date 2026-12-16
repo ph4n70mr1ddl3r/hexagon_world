@@ -8,6 +8,7 @@ let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ antialias: true });
 } catch {
+  window.__hexworldReadySoon?.();
   const p = document.createElement('p');
   p.style.cssText = 'padding:2em;font-family:monospace';
   p.textContent = 'WebGL is not available in this browser.';

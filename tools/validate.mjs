@@ -62,6 +62,10 @@ for (const t of w.tiles) {
     Number.isFinite(t.elev) && Number.isFinite(t.temp) && Number.isFinite(t.moist),
     `tile ${t.id} has non-finite terrain values`
   );
+  check(
+    t.land === !WATER_BIOMES.has(t.biome),
+    `tile ${t.id} land=${t.land} disagrees with biome=${t.biome}`
+  );
   hist[t.biome] = (hist[t.biome] || 0) + 1;
 }
 const landPct = Math.round((100 * w.tiles.filter((t) => !WATER_BIOMES.has(t.biome)).length) / w.tiles.length);

@@ -35,6 +35,7 @@ function boardGeometry(tiles) {
 
     c.setHex(tile.isPent ? PENT_COLOR : HEX_COLOR);
     const rgb = [c.r, c.g, c.b];
+    const m = top.length;
 
     const push = (a, b, d) => {
       for (const p of [a, b, d]) pos.push(p[0], p[1], p[2]);
@@ -42,7 +43,6 @@ function boardGeometry(tiles) {
       faceTile.push(tile.id);
     };
 
-    const m = top.length;
     for (let k = 1; k < m - 1; k++) {
       push(top[0], top[k], top[k + 1]); // top cap (CCW fan -> outward)
       push(bot[0], bot[k + 1], bot[k]); // bottom cap (reversed)

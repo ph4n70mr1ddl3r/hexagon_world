@@ -829,6 +829,13 @@ test('page tells touch users to pinch, shows a load error, and honors reduced mo
   assert.ok(/raySpherePoint\(ray\.ray/.test(main), 'main.js must test the ray against the sphere before resolving a miss');
   assert.ok(/opacity:\s*0\.35/.test(main) || /opacity:\s*0\.35/.test(html), 'highlight fill must be translucent so the tile color shows through');
   assert.ok(/__hexworldReadySoon/.test(html) && /__hexworldReadySoon/.test(main), 'load-error wiring must connect index.html to main.js');
+  // WebGL fallback replaces the body (removing #load-error) before throwing;
+  // it must clear the pending load-error timer or the timeout would try to
+  // unhide a node that no longer exists.
+  assert.ok(
+    /catch\s*\{[\s\S]*?__hexworldReadySoon\?\.\(\);[\s\S]*?WebGL is not available/,
+    'WebGL fallback must clear the load-error timer before replacing the body'
+  );
 });
 
 // Extreme-but-finite seaLevel must stay finite end to end (only NaN/Infinity
