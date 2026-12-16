@@ -159,6 +159,11 @@ const ndc = new THREE.Vector2();
 let downX = 0;
 let downY = 0;
 let downPointerId = null;
+const releasePointer = (pointerId) => {
+  if (downPointerId === null || pointerId !== downPointerId) return false;
+  downPointerId = null;
+  return true;
+};
 renderer.domElement.addEventListener('pointerdown', (e) => {
   // A second finger (pinch zoom) must not re-anchor this gesture, and its
   // pointerup must not be read as a tile tap.
@@ -166,13 +171,27 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
   downPointerId = e.pointerId;
   downX = e.clientX;
   downY = e.clientY;
+  // Capture the pointer so an up/cancel outside the canvas still releases
+  // the anchor (otherwise a missed pointerup leaves picking stuck).
+  if (renderer.domElement.setPointerCapture) {
+    try {
+      renderer.domElement.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore: capture can fail for unsupported pointer types.
+    }
+  }
 });
 renderer.domElement.addEventListener('pointercancel', (e) => {
-  if (e.pointerId === downPointerId) downPointerId = null;
+  releasePointer(e.pointerId);
+});
+renderer.domElement.addEventListener('lostpointercapture', (e) => {
+  releasePointer(e.pointerId);
+});
+addEventListener('blur', () => {
+  downPointerId = null;
 });
 renderer.domElement.addEventListener('pointerup', (e) => {
-  if (downPointerId === null || e.pointerId !== downPointerId) return;
-  downPointerId = null;
+  if (!releasePointer(e.pointerId)) return;
   if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
   const rect = renderer.domElement.getBoundingClientRect();
   if (rect.width === 0 || rect.height === 0) return;

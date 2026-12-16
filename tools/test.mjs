@@ -885,15 +885,22 @@ test('pointer picking guards pinch with a single anchored pointer', async () => 
   const main = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.ok(/let downPointerId = null/.test(main), 'main.js must track the anchored pointer id');
   assert.ok(
+    /const releasePointer = \(pointerId\) => \{[\s\S]*?downPointerId = null;[\s\S]*?return true;[\s\S]*?\};/.test(main),
+    'main.js must centralize pointer-anchor release so all exit paths clear the same state'
+  );
+  assert.ok(
     /if \(downPointerId !== null\) return;/.test(main),
     'main.js must ignore a second pointerdown (pinch) instead of re-anchoring the gesture'
   );
   assert.ok(
-    /if \(e\.pointerId === downPointerId\) downPointerId = null;/.test(main),
-    'main.js must release the anchor on pointercancel of the anchored pointer'
+    /setPointerCapture\(e\.pointerId\)/.test(main),
+    'main.js must capture the anchored pointer so pointerup/cancel still arrives after leaving the canvas'
   );
+  assert.ok(/addEventListener\('pointercancel', \(e\) => \{\s*releasePointer\(e\.pointerId\);\s*\}\)/.test(main), 'main.js must release the anchor on pointercancel');
+  assert.ok(/addEventListener\('lostpointercapture', \(e\) => \{\s*releasePointer\(e\.pointerId\);\s*\}\)/.test(main), 'main.js must release the anchor on lostpointercapture');
+  assert.ok(/addEventListener\('blur', \(\) => \{\s*downPointerId = null;\s*\}\)/.test(main), 'main.js must clear the anchor on window blur');
   assert.ok(
-    /if \(downPointerId === null \|\| e\.pointerId !== downPointerId\) return;/.test(main),
+    /if \(!releasePointer\(e\.pointerId\)\) return;/.test(main),
     'main.js must ignore pointerup from any pointer that did not anchor the gesture'
   );
 });
