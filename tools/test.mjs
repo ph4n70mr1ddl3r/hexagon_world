@@ -925,10 +925,14 @@ test('pointer picking maps coordinates from the canvas rect and showTile guards 
   assert.ok(/!Number\.isFinite\(meta\.topR\)/.test(main), 'showTile must reject non-finite top radius metadata');
 });
 
-test('nearestTile accepts a tile-like object with a center array', () => {
+test('nearestTile accepts a tile-like object with a center vector', () => {
   const grid = goldbergGrid(2);
   const tile = grid.tiles[7];
   assert.equal(nearestTile(grid, { center: tile.center }), tile.id);
+  assert.equal(nearestTile(grid, { center: new Float32Array(tile.center) }), tile.id);
+  assert.equal(nearestTile(grid, { center: new Float64Array(tile.center) }), tile.id);
+  assert.throws(() => nearestTile(grid, { center: 'nope' }), RangeError);
+  assert.throws(() => nearestTile(grid, { center: new Float32Array([1, 0]) }), RangeError);
 });
 
 test('nearestTile accepts typed-array directions and prefers x/y/z over center', () => {

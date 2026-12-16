@@ -63,11 +63,11 @@ function boardGeometry(tiles) {
 }
 
 // Nearest tile to a unit direction ([x,y,z] / typed array, {x,y,z}, or a
-// tile-like {center:[x,y,z]}) by center dot product -- O(tiles), but only on
-// the rare click that lands in a groove (see main.js). Tile centers are a
-// spherical Voronoi diagram, so nearest center is the tile whose full-size
-// (unshrunk) cell contains the point. Validation: wrong-typed input is a
-// TypeError, wrong-valued input (NaN/Infinity, zero vector) a RangeError --
+// tile-like {center:[x,y,z] / typed array}) by center dot product -- O(tiles),
+// but only on the rare click that lands in a groove (see main.js). Tile
+// centers are a spherical Voronoi diagram, so nearest center is the tile whose
+// full-size (unshrunk) cell contains the point. Validation: wrong-typed input
+// is a TypeError, wrong-valued input (NaN/Infinity, zero vector) a RangeError --
 // the same split the rest of the library uses for value checks.
 export function nearestTile(grid, dir) {
   if (!grid || !Array.isArray(grid.tiles)) {
@@ -76,16 +76,17 @@ export function nearestTile(grid, dir) {
   if (grid.tiles.length === 0) {
     throw new RangeError('nearestTile: grid has no tiles');
   }
+  const isVec = (v) => Array.isArray(v) || (ArrayBuffer.isView(v) && !(v instanceof DataView));
   let dx, dy, dz;
-  if (Array.isArray(dir) || (ArrayBuffer.isView(dir) && !(dir instanceof DataView))) {
+  if (isVec(dir)) {
     [dx, dy, dz] = dir;
   } else if (dir && typeof dir === 'object') {
     dx = dir.x; dy = dir.y; dz = dir.z;
-    if (dx === undefined && dy === undefined && dz === undefined && Array.isArray(dir.center)) {
+    if (dx === undefined && dy === undefined && dz === undefined && isVec(dir.center)) {
       [dx, dy, dz] = dir.center;
     }
   } else {
-    throw new TypeError('nearestTile: direction must be an [x, y, z] array or {x, y, z} object');
+    throw new TypeError('nearestTile: direction must be an [x, y, z] vector or an object with x/y/z or center');
   }
   if (!Number.isFinite(dx) || !Number.isFinite(dy) || !Number.isFinite(dz)) {
     throw new RangeError('nearestTile: direction components must be finite');
