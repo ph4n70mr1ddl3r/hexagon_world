@@ -930,3 +930,15 @@ test('nearestTile accepts a tile-like object with a center array', () => {
   const tile = grid.tiles[7];
   assert.equal(nearestTile(grid, { center: tile.center }), tile.id);
 });
+
+test('nearestTile accepts typed-array directions and prefers x/y/z over center', () => {
+  const grid = goldbergGrid(2);
+  const tile = grid.tiles[7];
+  assert.equal(nearestTile(grid, new Float32Array(tile.center)), tile.id);
+  assert.equal(nearestTile(grid, new Float64Array(tile.center)), tile.id);
+  assert.equal(
+    nearestTile(grid, { x: tile.center[0], y: tile.center[1], z: tile.center[2], center: grid.tiles[0].center }),
+    tile.id
+  );
+  assert.throws(() => nearestTile(grid, new Float32Array([1, 0])), RangeError);
+});
