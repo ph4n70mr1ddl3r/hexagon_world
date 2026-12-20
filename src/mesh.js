@@ -71,7 +71,9 @@ function boardGeometry(tiles) {
 /**
  * Find the tile nearest to a given direction vector from the sphere center.
  * @param {{tiles: Array}} grid - Grid object from `goldbergGrid` or `buildBoard`.
- * @param {import('./mesh.js').DirLike} dir - Direction vector [x,y,z] or object with .x/.y/.z or .center.
+ * @param {import('./mesh.js').DirLike} dir - Direction vector [x,y,z],
+ *     typed array [x,y,z], or object with either .x/.y/.z or a .center
+ *     property containing a 3-vector.
  * @returns {number} The tile ID most aligned with the given direction, or -1 if grid has no tiles.
  * @throws {TypeError} If grid is invalid or direction has wrong type.
  * @throws {RangeError} If direction is zero/non-finite, or grid is empty.
@@ -83,19 +85,27 @@ export function nearestTile(grid, dir) {
   if (grid.tiles.length === 0) {
     throw new RangeError('nearestTile: grid has no tiles');
   }
-  /** Accept [x,y,z] arrays, typed arrays, or objects with .x/.y/.z or .center. */
   let dx, dy, dz;
-  const isVec = (v) => Array.isArray(v) || (ArrayBuffer.isView(v) && !(v instanceof DataView));
-  if (isVec(dir)) {
-    [dx, dy, dz] = dir;
-  } else if (dir && typeof dir === 'object') {
-    dx = dir.x; dy = dir.y; dz = dir.z;
-    if (dx === undefined && dy === undefined && dz === undefined && isVec(dir.center)) {
-      [dx, dy, dz] = dir.center;
-    }
-  } else {
-    throw new TypeError('nearestTile: direction must be an [x, y, z] vector or an object with x/y/z or center');
-  }
+  /** Resolve dx,dy,z from dir accepted formats: */
+  // 1) [x,y,z] or typed array
+   if (Array.isArray(dir) || (ArrayBuffer.isView(dir) && !(dir instanceof DataView))) {
+     [dx, dy, dz] = dir;
+   }
+   // 2) object with .x/.y/.z
+   else if (dir && typeof dir === 'object' && dir.x !== undefined && dir.y !== undefined && dir.z !== undefined) {
+     dx = dir.x; dy = dir.y; dz = dir.z;
+   }
+   // 3) object with .center (a 3-vector)
+   else if (dir && typeof dir === 'object' && dir.center !== undefined) {
+     const center = dir.center;
+     if (Array.isArray(center) || (ArrayBuffer.isView(center) && !(center instanceof DataView))) {
+       [dx, dy, dz] = center;
+     } else {
+       throw new RangeError('nearestTile: direction object .center must be a 3-vector');
+     }
+   } else {
+     throw new TypeError('nearestTile: direction must be an [x, y, z] vector, a typed array, or an object with x/y/z or .center');
+   }
   if (!Number.isFinite(dx) || !Number.isFinite(dy) || !Number.isFinite(dz)) {
     throw new RangeError('nearestTile: direction components must be finite');
   }

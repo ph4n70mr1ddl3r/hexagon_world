@@ -8,9 +8,9 @@
 // pure-hexagon tiling and demands exactly 12 pentagons.
 
 function normalize(v) {
-  // No `|| 1` fallback: a zero input here is a construction bug, and
-  // dividing by 1 would silently return a non-unit "unit" vector and
-  // poison every winding/angle computation downstream.
+  // No `|| 1` fallback: a zero input signals a construction bug in the
+  // Goldberg pipeline. Dividing by 1 would silently return a non-unit
+  // vector, corrupting every downstream winding and angle computation.
   const l = Math.hypot(v[0], v[1], v[2]);
   if (!(l > 0) || !Number.isFinite(l)) {
     throw new RangeError('normalize: input must be a finite non-zero 3-vector');
