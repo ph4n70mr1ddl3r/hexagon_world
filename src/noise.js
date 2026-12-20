@@ -10,12 +10,16 @@ const GRAD3 = new Float32Array([
   0, 1, 1, 0, -1, 1, 0, 1, -1, 0, -1, -1,
 ]);
 
+/**
+ * 3D simplex noise class. Instances are seeded for deterministic world
+ * generation. Sampling in 3D on the unit sphere means the world map is
+ * seamless everywhere -- no poles, no wraparound seams.
+ * @param {number} seed — Must be finite; throws RangeError if omitted or
+ *   non-finite, preventing the silent `seed=0` collision that previously
+ *   made `new Noise3D()` silently equal `Noise3D(0)`.
+ */
 export class Noise3D {
   constructor(seed) {
-    // No default: an omitted seed is garbage input like any other -- the
-    // old `seed = 0` made new Noise3D() silently equal Noise3D(0), while
-    // mulberry32() with no arg throws. Validate before the `>>> 0`
-    // coercion below can collapse garbage to 0.
     if (!Number.isFinite(seed)) {
       throw new RangeError('Noise3D: seed must be finite');
     }
@@ -36,10 +40,18 @@ export class Noise3D {
     }
   }
 
+  /**
+   * Evaluate 3D simplex noise at the given coordinates.
+   * Rejects non-finite coordinates: NaN/Inf produce plausible-looking 0
+   * that silently masks as a zero crossing, which would mask upstream bugs.
+   * @param {number} xin — X coordinate, must be finite
+   * @param {number} yin — Y coordinate, must be finite
+   * @param {number} zin — Z coordinate, must be finite
+   * @returns {number} Noise value roughly in [-1, 1], or throws RangeError
+   * @throws {RangeError} If any coordinate is non-finite or overflows simplex
+   *   cell arithmetic
+   */
   noise(xin, yin, zin) {
-    // Reject non-finite coordinates: NaN cell indices / Inf-Inf offsets made
-    // every kernel term fail its `t > 0` test, silently returning a
-    // plausible-looking 0 indistinguishable from a genuine zero crossing.
     if (!Number.isFinite(xin) || !Number.isFinite(yin) || !Number.isFinite(zin)) {
       throw new RangeError('Noise3D.noise: coordinates must be finite');
     }
@@ -53,13 +65,6 @@ export class Noise3D {
     const t = (i + j + k) * G3;
     const x0 = xin - (i - t), y0 = yin - (j - t), z0 = zin - (k - t);
 
-    // Finite inputs can still overflow here: xin+yin+zin -> Infinity makes
-    // the cell indices Infinity and the offsets NaN (Inf - Inf), and every
-    // kernel term then fails `t > 0`, silently returning 0. Reject the
-    // non-finite offsets so overflowed sums surface instead of masking as
-    // zero. (Huge-but-finite offsets, e.g. past 2^53 where no fractional
-    // precision remains, stay accepted: the value is quantized but finite
-    // and deterministic, and an exact lattice point legitimately reads 0.)
     if (!Number.isFinite(x0) || !Number.isFinite(y0) || !Number.isFinite(z0)) {
       throw new RangeError('Noise3D.noise: coordinates overflow the simplex cell arithmetic');
     }
@@ -109,42 +114,34 @@ export class Noise3D {
   }
 }
 
-// Fractal Brownian motion: layered octaves of noise, normalized to ~[-1, 1].
+/**
+ * Fractal Brownian motion: layered octaves of simplex noise, normalized to
+ * ~[-1, 1] by the sum of magnitude amplitudes. The normalization sums amp
+ * magnitudes (not signed values), so a negative gain does not cancel the signal
+ * entirely — this is essential for biome/temperature/moisture generation where
+ * signed normalization would discard real terrain signal.
+ * @param {import('./noise.js').Noise3D} n — A noise object with a noise(x, y, z) method
+ * @param {number} x — X coordinate, must be finite
+ * @param {number} y — Y coordinate, must be finite
+ * @param {number} z — Z coordinate, must be finite
+ * @param {number} [octaves=4] — Number of octaves; non-finite values throw RangeError
+ * @param {number} [lacunarity=2.0] — Frequency multiplier per octave; non-finite throws RangeError
+ * @param {number} [gain=0.5] — Amplitude multiplier per octave; non-finite throws RangeError
+ * @returns {number} FBM value in ~[-1, 1], or 0 if octaves <= 0
+ * @throws {TypeError} If n has no noise() method
+ * @throws {RangeError} If octaves/lacunarity/gain are non-finite, or coordinates are non-finite
+ */
 export function fbm(n, x, y, z, octaves = 4, lacunarity = 2.0, gain = 0.5) {
-  // The noise source is a duck-typed dependency: without a noise() method
-  // every octave throws a confusing TypeError deep in the loop (or, with
-  // octaves <= 0, silently returns 0 without ever touching it). Reject it
-  // up front with a clear TypeError -- a wrong-typed argument, not a
-  // wrong-valued one, hence TypeError rather than the RangeError used for
-  // this function's value checks below.
   if (!n || typeof n.noise !== 'function') {
     throw new TypeError('fbm: first argument must be a noise object with a noise(x, y, z) method');
   }
-  // Reject non-finite loop parameters: octaves=Infinity looped forever, and
-  // infinite/NaN gain or lacunarity returned NaN or silently discarded the
-  // signal. (Finite values, including octaves <= 0, are unaffected.)
   if (!Number.isFinite(octaves) || !Number.isFinite(lacunarity) || !Number.isFinite(gain)) {
     throw new RangeError('fbm: octaves, lacunarity and gain must be finite');
   }
-  // Same for the sampling coordinates: noise() used to turn NaN/Infinity
-  // into a silent 0 (see Noise3D.noise), so validate here too -- fbm must
-  // not depend on the injected noise object's own checks.
   if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
     throw new RangeError('fbm: coordinates must be finite');
   }
-  // freq = lacunarity^o grows without bound: for large |lacunarity| and
-  // octave counts it overflows to Infinity, after which x*freq is
-  // non-finite and noise() throws a confusing deep error. Reject up front
-  // instead (checked in log2 space, so the check itself cannot overflow).
-  // Octave counts are whole layers: a fractional count rounds up (2.5 -> 3
-  // layers, as `o < octaves` always behaved) -- spelled out as `layers` so
-  // the semantics are explicit rather than an accident of the loop bound.
   const layers = Math.ceil(octaves);
-  // Bound the layer count: with |lacunarity| <= 1 the frequency check below
-  // never fires, so a finite-but-absurd count (1e8 layers, ~6 s of noise
-  // calls) ran to completion -- the same unbounded-work class as the
-  // octaves=Infinity hang. 1e6 layers is far beyond any real fbm and still
-  // only tens of milliseconds, so reject past it instead of burning the time.
   if (layers > 1e6) {
     throw new RangeError('fbm: octaves must be at most 1000000');
   }
@@ -155,17 +152,7 @@ export function fbm(n, x, y, z, octaves = 4, lacunarity = 2.0, gain = 0.5) {
   let amp = 1, freq = 1, sum = 0, norm = 0;
   for (let o = 0; o < layers; o++) {
     sum += amp * n.noise(x * freq, y * freq, z * freq);
-    norm += Math.abs(amp); // magnitudes: signed sum cancels for gain < 0
-    // Rescale BEFORE amp *= gain can overflow it to Infinity: with |gain|
-    // large the old order let amp reach Infinity first (Inf/Inf -> NaN),
-    // and for |gain| > MAX/2 the old limit itself was 0 (2*|gain| overflowed
-    // to Infinity), halving every term to 0 and silently discarding the
-    // whole signal. Halving sum, norm and amp together preserves sum/norm
-    // exactly, so rescale until the upcoming multiply stays comfortably
-    // finite. Ordinary gains never trigger this: amp only ever grows when
-    // |gain| > 1, and only past 1e150 does the rescale engage.
-    // MAX_VALUE / 2 / |gain| (not MAX_VALUE / (2 * |gain|)): the latter
-    // overflows to Infinity for |gain| > MAX/2, making the limit 0.
+    norm += Math.abs(amp);
     const ampLimit = gain === 0 ? Infinity : Number.MAX_VALUE / 2 / Math.abs(gain);
     while ((Math.abs(sum) > 1e150 || norm > 1e150 || Math.abs(amp) > ampLimit) &&
            Number.isFinite(amp) && Number.isFinite(sum) && Number.isFinite(norm)) {
@@ -176,5 +163,5 @@ export function fbm(n, x, y, z, octaves = 4, lacunarity = 2.0, gain = 0.5) {
     amp *= gain;
     freq *= lacunarity;
   }
-  return norm ? sum / norm : 0; // no octaves -> no signal (never NaN)
+  return norm ? sum / norm : 0;
 }

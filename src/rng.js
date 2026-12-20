@@ -1,9 +1,21 @@
-// Deterministic PRNG + string->seed hashing.
+/**
+ * Deterministic PRNG + string>seed hashing.
+ * All parameter validation throws RangeError for bad values or TypeError for
+ * wrong types — consistent with the rest of the codebase. Callers should catch
+ * these errors fail-fast rather than letting garbage values propagate.
+ */
 
+/**
+ * A deterministic PRNG producing [0, 1) floats via standard 32-bit modular
+ * arithmetic. The returned function advances state on each call; do not share
+ * a single instance across independent world-generation runs without
+ * re-seeding, as state drift will produce divergent results.
+ * @param {number} seed — Must be finite; NaN, Infinity, -Infinity, strings,
+ *   null, undefined all throw RangeError rather than silently collapsing to 0.
+ * @returns {function} A zero-argument function returning a float in [0, 1).
+ * @throws {RangeError} If seed is not finite.
+ */
 export function mulberry32(seed) {
-  // Reject non-finite seeds: `seed >>> 0` silently maps NaN/Infinity (and
-  // non-numeric junk like 'x'/null) all to 0, so distinct garbage seeds
-  // produced identical streams instead of surfacing as errors.
   if (!Number.isFinite(seed)) {
     throw new RangeError('mulberry32: seed must be finite');
   }
@@ -17,16 +29,16 @@ export function mulberry32(seed) {
   };
 }
 
-// FNV-1a: "coral-atoll-42" -> stable 32-bit int. FNV-1a is defined over
-// octets, so hash the UTF-8 encoding (TextEncoder gives the canonical
-// encoding, incl. U+FFFD for lone surrogates), not whole code points --
-// otherwise non-ASCII seeds diverge from reference FNV-1a.
-const utf8Encoder = new TextEncoder();
-
+/**
+ * FNV-1a 32-bit hash over UTF-8 bytes of the seed string.
+ * Rejects non-strings rather than String()-coercing them: hashSeed(null)
+// would silently hash the text "null", so a missing seed would collide with the
+// literal seed 'null' instead of surfacing as an error.
+ * @param {string} str — the seed string to hash
+ * @returns {number} a 32-bit unsigned integer hash value
+ * @throws {RangeError} If str is not a string.
+ */
 export function hashSeed(str) {
-  // Reject non-strings instead of String()-coercing them: hashSeed(null)
-  // would silently hash the text "null", so a missing seed would collide
-  // with the literal seed 'null' instead of surfacing as an error.
   if (typeof str !== 'string') {
     throw new RangeError('hashSeed: seed must be a string');
   }
@@ -37,3 +49,5 @@ export function hashSeed(str) {
   }
   return h;
 }
+
+const utf8Encoder = new TextEncoder();
