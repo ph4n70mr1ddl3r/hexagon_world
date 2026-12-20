@@ -86,16 +86,16 @@ export function nearestTile(grid, dir) {
     throw new RangeError('nearestTile: grid has no tiles');
   }
   let dx, dy, dz;
-  /** Resolve dx,dy,z from dir accepted formats: */
-  // 1) [x,y,z] or typed array
+  // Resolve dx,dy,z from dir accepted formats:
+  // 1) [x,y,z] or typed array (not DataView)
    if (Array.isArray(dir) || (ArrayBuffer.isView(dir) && !(dir instanceof DataView))) {
      [dx, dy, dz] = dir;
    }
-   // 2) object with .x/.y/.z
+   // 2) object with .x/.y/.z properties
    else if (dir && typeof dir === 'object' && dir.x !== undefined && dir.y !== undefined && dir.z !== undefined) {
      dx = dir.x; dy = dir.y; dz = dir.z;
    }
-   // 3) object with .center (a 3-vector)
+   // 3) object with .center property containing a 3-vector
    else if (dir && typeof dir === 'object' && dir.center !== undefined) {
      const center = dir.center;
      if (Array.isArray(center) || (ArrayBuffer.isView(center) && !(center instanceof DataView))) {
