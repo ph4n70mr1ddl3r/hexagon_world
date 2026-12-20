@@ -13,12 +13,18 @@ const BOT_R = 0.955;
 export const HEX_COLOR = 0x5b8cba;
 export const PENT_COLOR = 0xe8743c;
 
-function shrink(c, t, s) {
-  const x = c[0] * (1 - s) + t[0] * s;
-  const y = c[1] * (1 - s) + t[1] * s;
-  const z = c[2] * (1 - s) + t[2] * s;
-  const l = Math.hypot(x, y, z);
-  return [x / l, y / l, z / l];
+/**
+ * Pull a corner vector toward the tile center, creating a groove.
+ * `s` is the shrink factor: 0 = no pull, 1 = center (but normalized).
+ * The result is normalized so the corner stays on the unit sphere.
+ */
+function shrink(corner, center, factor) {
+  const x = corner[0] * (1 - factor) + center[0] * factor;
+  const y = corner[1] * (1 - factor) + center[1] * factor;
+  const z = corner[2] * (1 - factor) + center[2] * factor;
+  const len = Math.hypot(x, y, z);
+  if (len === 0 || !Number.isFinite(len)) return [0, 0, 0];
+  return [x / len, y / len, z / len];
 }
 
 function boardGeometry(tiles) {
@@ -65,8 +71,8 @@ function boardGeometry(tiles) {
 /**
  * Find the tile nearest to a given direction vector from the sphere center.
  * @param {{tiles: Array}} grid - Grid object from `goldbergGrid` or `buildBoard`.
- * @param {[number, number, number] | {x: number, y: number, z: number} | {center: [number, number, number]}] dir - Direction vector or tile-like object with x/y/z or center.
- * @returns {number} The tile ID that is most aligned with the given direction, or -1 if grid has no tiles.
+ * @param {import('./mesh.js').DirLike} dir - Direction vector [x,y,z] or object with .x/.y/.z or .center.
+ * @returns {number} The tile ID most aligned with the given direction, or -1 if grid has no tiles.
  * @throws {TypeError} If grid is invalid or direction has wrong type.
  * @throws {RangeError} If direction is zero/non-finite, or grid is empty.
  */
@@ -77,8 +83,9 @@ export function nearestTile(grid, dir) {
   if (grid.tiles.length === 0) {
     throw new RangeError('nearestTile: grid has no tiles');
   }
-  const isVec = (v) => Array.isArray(v) || (ArrayBuffer.isView(v) && !(v instanceof DataView));
+  /** Accept [x,y,z] arrays, typed arrays, or objects with .x/.y/.z or .center. */
   let dx, dy, dz;
+  const isVec = (v) => Array.isArray(v) || (ArrayBuffer.isView(v) && !(v instanceof DataView));
   if (isVec(dir)) {
     [dx, dy, dz] = dir;
   } else if (dir && typeof dir === 'object') {

@@ -40,18 +40,30 @@ const smoothstep = (a, b, x) => {
 /** Freezing temperature threshold. Tiles with temp < FREEZE are considered frozen. Applied consistently on both sides of coastlines so that frozen ocean and frozen land use the same threshold. */
 export const FREEZE = 0.09;
 
+/**
+ * Classify a tile's biome based on elevation, land height, temperature, and moisture.
+ * Check order is significant: water checks first, then land frost check before beach,
+ * ensuring freezing shorelines are classified as ice (not beach) and frozen ocean gets
+ * its own 'seaIce' biome with the same threshold as land ice.
+ */
 function classify(e, sea, landH, temp, moist) {
   if (e <= sea) {
-    // Own biome so WATER_BIOMES and tile.land agree (see FREEZE above).
+    // Water branch: elevation is at or below sea level.
+    // Frozen water uses the same FREEZE threshold as land, producing 'seaIce'.
     if (temp < FREEZE) return 'seaIce';
     const d = sea - e;
     if (d > 0.26) return 'deepOcean';
     if (d > 0.05) return 'ocean';
     return 'shore';
   }
+  // Land branch: elevation is above sea level.
+  // High terrain: snow at high elevation, rock otherwise.
   if (landH > 0.3) return temp < 0.5 ? 'snow' : 'rock';
-  if (temp < FREEZE) return 'ice'; // before beach: a freezing shoreline is ice, not sand
+  // Freezing land: ice before beach (a freezing shoreline should be ice, not sand).
+  if (temp < FREEZE) return 'ice';
+  // Very low elevation land: beach.
   if (landH < 0.014) return 'beach';
+  // Temperature/moisture-driven biomes.
   if (temp < 0.3) return moist > 0.5 ? 'taiga' : 'tundra';
   if (temp > 0.62) return moist > 0.6 ? 'jungle' : moist > 0.34 ? 'savanna' : 'desert';
   return moist > 0.55 ? 'forest' : moist > 0.32 ? 'grass' : 'shrub';
