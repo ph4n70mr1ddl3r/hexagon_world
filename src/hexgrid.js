@@ -116,6 +116,8 @@ export function goldbergGrid(n) {
   // neighbors too.
   const tiles = verts.map((center, i) => {
     // Tangent frame at the tile center: u, v with u x v = center.
+    // Choose helper vector to avoid gimbal lock: if center is near the Y
+    // axis (|y| >= 0.9), use the X axis, otherwise use the Y axis.
     const helper = Math.abs(center[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
     const u = normalize(cross(helper, center));
     const v = cross(center, u);
