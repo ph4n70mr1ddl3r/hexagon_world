@@ -62,13 +62,14 @@ function boardGeometry(tiles) {
   return { geometry: geo, faceTile: Uint32Array.from(faceTile), tileMeta };
 }
 
-// Nearest tile to a unit direction ([x,y,z] / typed array, {x,y,z}, or a
-// tile-like {center:[x,y,z] / typed array}) by center dot product -- O(tiles),
-// but only on the rare click that lands in a groove (see main.js). Tile
-// centers are a spherical Voronoi diagram, so nearest center is the tile whose
-// full-size (unshrunk) cell contains the point. Validation: wrong-typed input
-// is a TypeError, wrong-valued input (NaN/Infinity, zero vector) a RangeError --
-// the same split the rest of the library uses for value checks.
+/**
+ * Find the tile nearest to a given direction vector from the sphere center.
+ * @param {{tiles: Array}} grid - Grid object from `goldbergGrid` or `buildBoard`.
+ * @param {[number, number, number] | {x: number, y: number, z: number} | {center: [number, number, number]}] dir - Direction vector or tile-like object with x/y/z or center.
+ * @returns {number} The tile ID that is most aligned with the given direction, or -1 if grid has no tiles.
+ * @throws {TypeError} If grid is invalid or direction has wrong type.
+ * @throws {RangeError} If direction is zero/non-finite, or grid is empty.
+ */
 export function nearestTile(grid, dir) {
   if (!grid || !Array.isArray(grid.tiles)) {
     throw new TypeError('nearestTile: first argument must be a grid with a tiles array');
@@ -109,14 +110,16 @@ export function nearestTile(grid, dir) {
   return best;
 }
 
-// Ray/sphere intersection for the unit sphere -- shared by the tests and
-// the pick fallback in main.js, which needs the front intersection point
-// (not the ray direction) to tell a groove click (nearest tile = the tile
-// under the cursor) from an empty-sky click (nearest tile would be a
-// random limb tile). Solves |o + t d|^2 = r^2 for the smallest t >= 0 and
-// returns [x, y, z] in world space, or null on a miss. Wrong-typed input
-// is a TypeError, wrong-valued (non-finite, zero direction, negative
-// radius) a RangeError -- same split as nearestTile.
+/**
+ * Compute the intersection point of a ray with the unit sphere (or arbitrary radius).
+ * Used by main.js to distinguish groove clicks (hits the sphere between tiles)
+ * from empty-sky clicks (misses the sphere entirely).
+ * @param {{origin: {x: number, y: number, z: number}, direction: {x: number, y: number, z: number}}} ray - Ray with origin and direction components.
+ * @param {number} [radius=1] - Sphere radius (default 1, the board's unit sphere).
+ * @returns {[number, number, number] | null} Intersection point in world space, or null if the ray misses the sphere.
+ * @throws {TypeError} If ray structure is invalid.
+ * @throws {RangeError} If ray components are non-finite, direction is zero, or radius is negative.
+ */
 export function raySpherePoint(ray, radius = 1) {
   if (!ray || typeof ray !== 'object' ||
       !ray.origin || typeof ray.origin !== 'object' ||
@@ -147,6 +150,11 @@ export function raySpherePoint(ray, radius = 1) {
   return [ox + t * dx, oy + t * dy, oz + t * dz];
 }
 
+/**
+ * Build the board mesh for a Goldberg polyhedron GP(n,0).
+ * @param {number} [n=BOARD_N] - Subdivision level (1..128). Defaults to 24 (5,762 tiles).
+ * @returns {{ grid: {n: number, tiles: Array}, geometry: THREE.BufferGeometry, faceTile: Uint32Array, tileMeta: Array }} Object containing the grid data, Three.js geometry, face-to-tile mapping, and per-tile metadata.
+ */
 export function buildBoard(n = BOARD_N) {
   const grid = goldbergGrid(n);
   const { geometry, faceTile, tileMeta } = boardGeometry(grid.tiles);

@@ -8,8 +8,10 @@ import { hashSeed } from './rng.js';
 
 // 'ice' is deliberately absent: it is the land biome, frozen ocean is
 // 'seaIce' -- that way WATER_BIOMES membership and tile.land always agree.
+/** Set of biome names that represent water (not land). Tiles with these biomes have tile.land === false. */
 export const WATER_BIOMES = new Set(['deepOcean', 'ocean', 'shore', 'seaIce']);
 
+/** Biome color map. Keys are biome names, values have `name` (string) and `color` (three.js hex). */
 export const BIOME = {
   deepOcean: { name: 'Deep Ocean', color: 0x17335e },
   ocean:     { name: 'Ocean',      color: 0x215d94 },
@@ -35,9 +37,7 @@ const smoothstep = (a, b, x) => {
   return t * t * (3 - 2 * t);
 };
 
-// One freezing threshold for both sides of the coastline: temp is
-// continuous across sea level, so what freezes must not depend on which
-// side the tile sits on.
+/** Freezing temperature threshold. Tiles with temp < FREEZE are considered frozen. Applied consistently on both sides of coastlines so that frozen ocean and frozen land use the same threshold. */
 export const FREEZE = 0.09;
 
 function classify(e, sea, landH, temp, moist) {
@@ -57,6 +57,19 @@ function classify(e, sea, landH, temp, moist) {
   return moist > 0.55 ? 'forest' : moist > 0.32 ? 'grass' : 'shrub';
 }
 
+/**
+ * Build a deterministic world with terrain, elevation, temperature, moisture and biomes.
+ * @param {string} seedStr - Seed string passed to hashSeed for deterministic world generation.
+ * @param {number} [n=5] - Subdivision level for the Goldberg polyhedron (triangular face count = n²). Default 5 (252 tiles).
+ * @param {number} [seaLevel=0] - Sea level elevation. Tiles with elev > seaLevel have tile.land === true.
+ * @returns {{grid: {n: number, tiles: Array}, tiles: Array}} Object containing the grid and tile array with elev, temp, moist, land, biome fields.
+ * @throws {RangeError} If seaLevel is non-finite, seed is not a string, or n is invalid.
+ * @throws {TypeError} If seedStr is not a string (checked before grid build for fail-fast).
+ *
+ * Parameter validation runs before goldbergGrid construction for fail-fast errors.
+ * The same seed string always produces identical worlds; different seeds produce
+ * divergent worlds (verified across n=3..6).
+ */
 export function buildWorld(seedStr, n = 5, seaLevel = 0) {
   // Validate every parameter before building the grid: a bad seaLevel or
   // seed must fail fast, not after goldbergGrid has done the expensive
