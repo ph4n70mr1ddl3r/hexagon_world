@@ -23,6 +23,10 @@ export const PENT_COLOR = 0xe8743c;
  * A factor of 0 leaves corners unchanged (grooves are visible);
  * a factor of 0.07 (the shipped SHRINK) creates subtle grooves
  * that resolve correctly for click picking via the sphere fallback.
+ * The default SHRINK of 0.07 was chosen as the sweet spot: deep enough
+ * to give click picking a clear groove signal, but shallow enough that
+ * the board retains its geometric integrity and the facets remain
+ * largely flat when viewed from above.
  */
 function shrink(corner, center, factor) {
   const x = corner[0] * (1 - factor) + center[0] * factor;
@@ -91,6 +95,7 @@ function boardGeometry(tiles) {
  *     1) Array of [x, y, z] or a typed array (not DataView) of 3 finite numbers.
  *     2) Object with numeric .x, .y, .z properties.
  *     3) Object with a .center property containing a 3-vector (array or typed array).
+ *     If an object has both `.x/.y/.z` and `.center`, format 2 takes priority.
  * @returns {number} The tile ID most aligned with the given direction.
  * @throws {TypeError} If grid is invalid or direction has wrong type/structure.
  * @throws {RangeError} If direction is zero/non-finite, or grid is empty.

@@ -43,13 +43,23 @@ export const FREEZE = 0.09;
 /**
  * Classify a tile's biome based on elevation, land height, temperature, and moisture.
  * The evaluation order is significant and must remain consistent:
- *   1. Water branch: elevation at or below sea level -> ocean/deepOcean/shore (or seaIce if frozen)
- *   2. Land frost check: land but temp < FREEZE -> ice (before beach, so freezing shorelines are ice not sand)
- *   3. Very low elevation land: landH < 0.014 -> beach
- *   4. Temperature/moisture-driven biomes: taiga, tundra, desert, savanna, jungle, forest, shrub
- * This order ensures freezing shorelines are classified as ice (not beach) and that
- * frozen ocean uses the same FREEZE threshold as land ice, producing consistent
- * biomes across coastlines.
+ *   1. Water branch: elevation at or below sea level -> ocean/deepOcean/shore (or seaIce if frozen).
+ *      Frozen water uses the same FREEZE threshold as land ice, producing 'seaIce'.
+ *      Depth below sea level determines: deepOcean (d > 0.26), ocean (d > 0.05), shore otherwise.
+ *   2. Land frost check: land but temp < FREEZE -> ice (before beach, so freezing shorelines are ice not sand).
+ *   3. Very low elevation land: landH < 0.014 -> beach.
+ *      Freezing land (temp < FREEZE) is caught by step 2 before we reach step 3,
+ *      so beach only appears when land is above sea level AND not frozen.
+ *   4. Temperature/moisture-driven biomes: taiga, tundra, desert, savanna, jungle, forest, shrub.
+ * This four-step order ensures:
+ *   - Frozen shorelines are classified as ice (not beach), with the same FREEZE threshold
+ *     used for both sea ice (water branch) and land ice (land branch), producing consistent
+ *     biomes across coastlines.
+ *   - Frozen ocean uses the same FREEZE threshold as land ice (temp < FREEZE in water branch),
+ *     preventing the [0.07, 0.09) band where a tile froze iff it happened to sit above sea level.
+ *   - Very low elevation land (landH < 0.014) is beach, but only when not frozen.
+ *   - Temperature and moisture drive biome selection only after the above checks,
+ *     ensuring the biome space is partitioned unambiguously.
  */
 function classify(e, sea, landH, temp, moist) {
   if (e <= sea) {
@@ -77,8 +87,11 @@ function classify(e, sea, landH, temp, moist) {
 /**
  * Build a deterministic world with terrain, elevation, temperature, moisture and biomes.
  * @param {string} seedStr - Seed string passed to hashSeed for deterministic world generation.
+ *   Rejects non-strings with RangeError for fail-fast error reporting.
  * @param {number} [n=5] - Subdivision level for the Goldberg polyhedron (triangular face count = n²). Default 5 (252 tiles).
+ *   Must be an integer 1..128 (validated before grid construction).
  * @param {number} [seaLevel=0] - Sea level elevation. Tiles with elev > seaLevel have tile.land === true.
+ *   Must be finite (validated before grid construction to prevent all-NaN worlds).
  * @returns {{grid: {n: number, tiles: Array}, tiles: Array}} Object containing the grid and tile array with elev, temp, moist, land, biome fields.
  * @throws {RangeError} If seaLevel is non-finite, seed is not a string, or n is invalid.
  * @throws {TypeError} If seedStr is not a string (checked before grid build for fail-fast).
@@ -90,6 +103,10 @@ function classify(e, sea, landH, temp, moist) {
  * runs before grid construction, the reported error always blames the correct parameter.
  * The same seed string always produces identical worlds; different seeds produce
  * divergent worlds (verified across n=3..6).
+ *
+ * Validation order: seaLevel check → seedStr type check → goldbergGrid(n) build.
+ * This fail-fast ordering ensures the reported error always blames the actual wrong parameter,
+ * not the first expensive operation that happens to run second.
  */
 export function buildWorld(seedStr, n = 5, seaLevel = 0) {
   // Validate every parameter before building the grid: a bad seaLevel or
