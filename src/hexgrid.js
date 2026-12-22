@@ -42,6 +42,21 @@ const ICO_FACES = [
 
 export const BOARD_N = 24; // the shipped board size: GP(24,0) -> 5,762 tiles
 
+/**
+ * Generate a Goldberg polyhedron grid at subdivision level n.
+ * Produces a geodesic dome topology with hexagonal and pentagonal tiles.
+ * The 12 icosahedron vertices become pentagons; all other vertices become hexagons.
+ * Total tiles = 10n^2 + 2 (Euler's formula: V - E + F = 2 forbids pure-hexagon tiling).
+ * @param {number} n - Subdivision level. Must be an integer 1..128.
+ *   Shipped board uses n=24 (5,762 tiles: 5,750 hexagons + 12 pentagons).
+ * @returns {{n: number, tiles: Array}} Object with subdivision level and tile array.
+ *   Each tile has: id, center (3-vector unit), corners (CCW unit vectors),
+ *   neighbors (sorted), isPent (boolean).
+ * @throws {RangeError} If n is not an integer, outside 1..128.
+ *
+ * Vertex dedup uses rounding to 1e6 precision for deterministic key generation.
+ * Directed edge uniqueness and V-E-F=2 Euler invariant are guaranteed.
+ */
 export function goldbergGrid(n) {
   // Bound n so absurd sizes fail fast with a catchable error instead of
   // exhausting the heap. Measured on 28 GB: n=256 builds 655,362 tiles at

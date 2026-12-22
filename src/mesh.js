@@ -72,14 +72,23 @@ function boardGeometry(tiles) {
 }
 
 /**
+ * Direction vector types accepted by nearestTile() and raySpherePoint().
+ * Accepted formats (in priority order):
+ *   1) Array of [x, y, z] or a typed array (not DataView) of 3 finite numbers.
+ *   2) Object with numeric .x, .y, .z properties.
+ *   3) Object with a .center property containing a 3-vector (array or typed array).
+ * @typedef {import('./mesh.js').DirLike} DirLike
+ */
+
+/**
  * Find the tile nearest to a given direction vector from the sphere center.
  * @param {{tiles: Array}} grid - Grid object from `goldbergGrid` or `buildBoard`.
- * @param {import('./mesh.js').DirLike} dir - Direction to locate a tile for.
+ * @param {DirLike} dir - Direction to locate a tile for.
  *     Accepted formats (in priority order):
  *     1) Array of [x, y, z] or a typed array (not DataView) of 3 finite numbers.
  *     2) Object with numeric .x, .y, .z properties.
  *     3) Object with a .center property containing a 3-vector (array or typed array).
- * @returns {number} The tile ID most aligned with the given direction, or -1 if grid has no tiles.
+ * @returns {number} The tile ID most aligned with the given direction.
  * @throws {TypeError} If grid is invalid or direction has wrong type/structure.
  * @throws {RangeError} If direction is zero/non-finite, or grid is empty.
  */
