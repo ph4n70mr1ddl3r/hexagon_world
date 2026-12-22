@@ -11,6 +11,7 @@ function normalize(v) {
   // No `|| 1` fallback: a zero input signals a construction bug in the
   // Goldberg pipeline. Dividing by 1 would silently return a non-unit
   // vector, corrupting every downstream winding and angle computation.
+  // Input must be a 3-element array representing a non-zero vector.
   const l = Math.hypot(v[0], v[1], v[2]);
   if (!(l > 0) || !Number.isFinite(l)) {
     throw new RangeError('normalize: input must be a finite non-zero 3-vector');
@@ -54,6 +55,11 @@ export function goldbergGrid(n) {
   const verts = [];
   const index = new Map();
   const vid = (v) => {
+    // Round to 1e6 precision ensures deterministic dedup: two vertices that
+    // are mathematically identical get the same key, while distinct vertices
+    // (even those very close on the sphere) get different keys. The precision
+    // is sufficient for the tile counts we build and prevents unbounded
+    // map growth from near-duplicate coordinates.
     const k = `${Math.round(v[0] * 1e6)},${Math.round(v[1] * 1e6)},${Math.round(v[2] * 1e6)}`;
     let i = index.get(k);
     if (i === undefined) {

@@ -42,9 +42,14 @@ export const FREEZE = 0.09;
 
 /**
  * Classify a tile's biome based on elevation, land height, temperature, and moisture.
- * Check order is significant: water checks first, then land frost check before beach,
- * ensuring freezing shorelines are classified as ice (not beach) and frozen ocean gets
- * its own 'seaIce' biome with the same threshold as land ice.
+ * Check order is significant and must remain consistent:
+ *   1. Water branch: elevation at or below sea level -> ocean/deepOcean/shore (or seaIce if frozen)
+ *   2. Land frost check: land but temp < FREEZE -> ice (before beach, so freezing shorelines are ice not sand)
+ *   3. Very low elevation land: landH < 0.014 -> beach
+ *   4. Temperature/moisture-driven biomes: taiga, tundra, desert, savanna, jungle, forest, shrub
+ * This order ensures freezing shorelines are classified as ice (not beach) and that
+ * frozen ocean uses the same FREEZE threshold as land ice, producing consistent
+ * biomes across coastlines.
  */
 function classify(e, sea, landH, temp, moist) {
   if (e <= sea) {
@@ -78,7 +83,11 @@ function classify(e, sea, landH, temp, moist) {
  * @throws {RangeError} If seaLevel is non-finite, seed is not a string, or n is invalid.
  * @throws {TypeError} If seedStr is not a string (checked before grid build for fail-fast).
  *
- * Parameter validation runs before goldbergGrid construction for fail-fast errors.
+ * Parameter validation runs *before* goldbergGrid construction for fail-fast errors.
+ * This means a bad seaLevel or seed fails immediately without the expensive grid build.
+ * The old order (goldbergGrid first) once reported a bad-n error for buildWorld(42, 0)
+ * instead of the actual bad-seed error -- since refactored so every parameter check
+ * runs before grid construction, the reported error always blames the correct parameter.
  * The same seed string always produces identical worlds; different seeds produce
  * divergent worlds (verified across n=3..6).
  */

@@ -15,15 +15,18 @@ export const PENT_COLOR = 0xe8743c;
 
 /**
  * Pull a corner vector toward the tile center, creating a groove.
- * `s` is the shrink factor: 0 = no pull, 1 = center (but normalized).
+ * `factor` is the shrink factor: 0 = no pull (corner stays as-is),
+ * 1 = corner at center (but normalized to the sphere).
  * The result is normalized so the corner stays on the unit sphere.
+ * A zero-length intermediate is defensively clamped to the center vector
+ * rather than returning [0,0,0], which would corrupt downstream computations.
  */
 function shrink(corner, center, factor) {
   const x = corner[0] * (1 - factor) + center[0] * factor;
   const y = corner[1] * (1 - factor) + center[1] * factor;
   const z = corner[2] * (1 - factor) + center[2] * factor;
   const len = Math.hypot(x, y, z);
-  if (len === 0 || !Number.isFinite(len)) return [0, 0, 0];
+  if (len === 0 || !Number.isFinite(len)) return center;
   return [x / len, y / len, z / len];
 }
 
@@ -71,11 +74,13 @@ function boardGeometry(tiles) {
 /**
  * Find the tile nearest to a given direction vector from the sphere center.
  * @param {{tiles: Array}} grid - Grid object from `goldbergGrid` or `buildBoard`.
- * @param {import('./mesh.js').DirLike} dir - Direction vector [x,y,z],
- *     typed array [x,y,z], or object with either .x/.y/.z or a .center
- *     property containing a 3-vector.
+ * @param {import('./mesh.js').DirLike} dir - Direction to locate a tile for.
+ *     Accepted formats (in priority order):
+ *     1) Array of [x, y, z] or a typed array (not DataView) of 3 finite numbers.
+ *     2) Object with numeric .x, .y, .z properties.
+ *     3) Object with a .center property containing a 3-vector (array or typed array).
  * @returns {number} The tile ID most aligned with the given direction, or -1 if grid has no tiles.
- * @throws {TypeError} If grid is invalid or direction has wrong type.
+ * @throws {TypeError} If grid is invalid or direction has wrong type/structure.
  * @throws {RangeError} If direction is zero/non-finite, or grid is empty.
  */
 export function nearestTile(grid, dir) {
@@ -134,7 +139,7 @@ export function nearestTile(grid, dir) {
  * @param {{origin: {x: number, y: number, z: number}, direction: {x: number, y: number, z: number}}} ray - Ray with origin and direction components.
  * @param {number} [radius=1] - Sphere radius (default 1, the board's unit sphere).
  * @returns {[number, number, number] | null} Intersection point in world space, or null if the ray misses the sphere.
- * @throws {TypeError} If ray structure is invalid.
+ * @throws {TypeError} If ray structure is invalid (missing origin/direction or wrong types).
  * @throws {RangeError} If ray components are non-finite, direction is zero, or radius is negative.
  */
 export function raySpherePoint(ray, radius = 1) {
