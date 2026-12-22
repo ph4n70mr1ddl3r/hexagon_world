@@ -14,12 +14,15 @@ export const HEX_COLOR = 0x5b8cba;
 export const PENT_COLOR = 0xe8743c;
 
 /**
- * Pull a corner vector toward the tile center, creating a groove.
- * `factor` is the shrink factor: 0 = no pull (corner stays as-is),
+ * Pull a corner vector toward the tile center, creating a groove between tiles.
+ * `factor` is the shrink factor: 0 = no pull (corner stays on the sphere),
  * 1 = corner at center (but normalized to the sphere).
  * The result is normalized so the corner stays on the unit sphere.
  * A zero-length intermediate is defensively clamped to the center vector
  * rather than returning [0,0,0], which would corrupt downstream computations.
+ * A factor of 0 leaves corners unchanged (grooves are visible);
+ * a factor of 0.07 (the shipped SHRINK) creates subtle grooves
+ * that resolve correctly for click picking via the sphere fallback.
  */
 function shrink(corner, center, factor) {
   const x = corner[0] * (1 - factor) + center[0] * factor;

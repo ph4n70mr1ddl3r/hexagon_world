@@ -42,7 +42,7 @@ export const FREEZE = 0.09;
 
 /**
  * Classify a tile's biome based on elevation, land height, temperature, and moisture.
- * Check order is significant and must remain consistent:
+ * The evaluation order is significant and must remain consistent:
  *   1. Water branch: elevation at or below sea level -> ocean/deepOcean/shore (or seaIce if frozen)
  *   2. Land frost check: land but temp < FREEZE -> ice (before beach, so freezing shorelines are ice not sand)
  *   3. Very low elevation land: landH < 0.014 -> beach
